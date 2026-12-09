@@ -35,9 +35,9 @@ export const DialogNewUser = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={onCloseModal}>
-      <DialogContent>
+      <DialogContent eyebrow="Tu nombre">
         <DialogHeader>
-          <DialogTitle>Tu nombre 👀</DialogTitle>
+          <DialogTitle>Tu nombre</DialogTitle>
         </DialogHeader>
 
         <form
@@ -48,7 +48,7 @@ export const DialogNewUser = ({
         >
           <div className="mt-4 mb-2">
             <Input
-              placeholder="Ingresa tu nombre"
+              placeholder="Escribí tu nombre"
               value={userName}
               onChange={(e) => setUserName(e.target.value)}
               required
@@ -57,7 +57,7 @@ export const DialogNewUser = ({
           </div>
 
           <DialogFooter>
-            <Button type="submit">Aceptar</Button>
+            <Button type="submit" variant="neon" size="lg">Aceptar</Button>
           </DialogFooter>
         </form>
       </DialogContent>

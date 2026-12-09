@@ -1,6 +1,7 @@
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { AppHeader } from "@/components/patio/app-header";
+import { LoadingScreen } from "@/components/patio/loading-screen";
+import { getInitials } from "@/components/patio/patio-mark";
 import { useAuth } from "@/context/auth-context";
 import { api, socketDiff } from "@/services/api";
 import {
@@ -9,9 +10,7 @@ import {
   Copy,
   Eraser,
   ListOrdered,
-  LogOut,
   RemoveFormatting,
-  Users,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -186,120 +185,121 @@ export const DiffPage = () => {
   );
 
   if (!room || error) {
-    return (
-      <div className="h-screen bg-gradient-to-br justify-center items-center flex from-blue-50 to-indigo-100 p-4">
-        <p>{error ?? "Cargando..."}</p>
-      </div>
-    );
+    return <LoadingScreen message={error ?? "Cargando la sala…"} />;
   }
 
   const anyJson = isJson(textOriginal) || isJson(textModified);
+  const users = room.users ?? [];
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
-      <div className="max-w-[1600px] mx-auto">
-        {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">{room.name || "Herramienta Diff"}</h1>
-            <button
-              type="button"
-              onClick={copyRoomId}
-              className="mt-1 inline-flex items-center gap-1.5 text-xs text-gray-500 hover:text-gray-800"
-              title="Copiar ID para compartir la sala"
-            >
-              Sala <span className="font-mono">{roomId}</span>
-              <Copy className="w-3 h-3" />
-            </button>
+    <div className="min-h-screen bg-crema text-tinta">
+      <AppHeader active="diff" />
+
+      {/* Encabezado de la sala */}
+      <section className="mx-auto flex max-w-[1600px] flex-wrap items-end justify-between gap-6 px-[clamp(16px,2.2vw,32px)] pb-6 pt-10">
+        <div className="flex min-w-0 flex-col gap-3">
+          <div className="meta flex flex-wrap gap-4 text-gris-oscuro">
+            <span>[ Sala · {roomId} ]</span>
+            <span className="text-bosque">● {String(users.length).padStart(2, "0")} en la sala</span>
           </div>
-          <div className="flex items-center gap-3">
-            <Badge
-              variant="secondary"
-              className="flex items-center gap-2"
-              title={room.users?.map((u) => u.username).join(", ")}
+          <h1 className="m-0 break-words font-display text-[clamp(44px,6vw,88px)] font-black uppercase leading-[0.88] tracking-[-0.02em]">
+            {room.name || "Herramienta Diff"}
+          </h1>
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="flex" title={users.map((u) => u.username).join(", ")}>
+            {users.slice(0, 5).map((u, i) => (
+              <span
+                key={u.id}
+                aria-hidden="true"
+                className={`flex size-9 items-center justify-center rounded-full border-2 border-crema text-xs font-extrabold ${
+                  i % 2 === 0 ? "bg-lima" : "bg-ambar"
+                } ${i > 0 ? "-ml-2.5" : ""}`}
+              >
+                {getInitials(u.username)}
+              </span>
+            ))}
+            <span className="sr-only">{users.map((u) => u.username).join(", ")}</span>
+          </span>
+          <Button variant="outline" className="font-mono text-xs font-normal" onClick={copyRoomId}>
+            <Copy className="size-3.5" />
+            Copiar ID
+          </Button>
+          {isOwner && (
+            <Button variant="destructive" className="font-mono text-xs font-normal" onClick={roomLogout}>
+              Cerrar sala
+            </Button>
+          )}
+        </div>
+      </section>
+
+      <main className="mx-auto flex max-w-[1600px] flex-col gap-6 px-[clamp(16px,2.2vw,32px)] pb-16">
+        {/* Editores */}
+        <div className="border border-tinta bg-papel">
+          <div className="grid grid-cols-1 gap-px bg-tinta md:grid-cols-2">
+            <DiffEditor
+              label="Original"
+              tone="original"
+              value={textOriginal}
+              onChange={updateOriginal}
+              placeholder="Texto original..."
+            />
+            <DiffEditor
+              label="Modificado"
+              tone="modified"
+              value={textModified}
+              onChange={updateModified}
+              placeholder="Texto modificado..."
+            />
+          </div>
+
+          {/* Herramientas */}
+          <div className="flex flex-wrap items-center gap-2 border-t border-tinta bg-kraft px-3.5 py-2.5">
+            <Button variant="outline" size="sm" className="bg-crema font-mono font-normal" onClick={swap} title="Intercambiar original y modificado">
+              <ArrowLeftRight /> Intercambiar
+            </Button>
+            <Button
+              variant={anyJson ? "default" : "outline"}
+              size="sm"
+              className={`font-mono font-normal ${anyJson ? "" : "bg-crema"}`}
+              onClick={formatBothJson}
+              title="Formatear ambos lados como JSON"
             >
-              <Users className="w-4 h-4" />
-              {room.users?.length ?? 0} participantes
-            </Badge>
-            {isOwner && (
-              <Button title="Cerrar sala" variant="ghost" onClick={roomLogout}>
-                <LogOut className="w-4 h-4 text-red-700" />
-              </Button>
-            )}
+              <Braces /> Formatear JSON
+            </Button>
+            <label className="meta inline-flex cursor-pointer select-none items-center gap-1.5 text-[11px]">
+              <input
+                type="checkbox"
+                className="size-4 accent-bosque"
+                checked={jsonPrefs.sortKeys}
+                onChange={(e) => setJsonPrefs({ sortKeys: e.target.checked })}
+              />
+              Ordenar claves
+            </label>
+            <Button variant="outline" size="sm" className="bg-crema font-mono font-normal" onClick={() => transformBoth(sortLines)} title="Ordenar líneas alfabéticamente en ambos lados">
+              <ListOrdered /> Ordenar líneas
+            </Button>
+            <Button variant="outline" size="sm" className="bg-crema font-mono font-normal" onClick={() => transformBoth(trimTrailing)} title="Quitar espacios al final de cada línea">
+              <RemoveFormatting /> Quitar espacios finales
+            </Button>
+            <div className="flex-1" />
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={clearAll}
+              disabled={!textOriginal && !textModified}
+              className="font-mono font-normal text-naranja-texto hover:bg-naranja/15"
+            >
+              <Eraser /> Vaciar todo
+            </Button>
           </div>
         </div>
 
-        {/* Editores */}
-        <Card className="mb-4 overflow-hidden py-0 gap-0">
-          <CardContent className="p-0">
-            <div className="grid grid-cols-1 md:grid-cols-2 md:divide-x divide-gray-200">
-              <DiffEditor
-                label="Original"
-                tone="original"
-                value={textOriginal}
-                onChange={updateOriginal}
-                placeholder="Texto original..."
-              />
-              <DiffEditor
-                label="Modificado"
-                tone="modified"
-                value={textModified}
-                onChange={updateModified}
-                placeholder="Texto modificado..."
-              />
-            </div>
-
-            {/* Herramientas */}
-            <div className="flex flex-wrap items-center gap-2 px-3 py-2 border-t border-gray-200 bg-gray-50/60">
-              <Button variant="outline" size="sm" onClick={swap} title="Intercambiar original y modificado">
-                <ArrowLeftRight /> Intercambiar
-              </Button>
-              <div className="inline-flex items-center gap-2">
-                <Button
-                  variant={anyJson ? "default" : "outline"}
-                  size="sm"
-                  onClick={formatBothJson}
-                  title="Formatear ambos lados como JSON"
-                >
-                  <Braces /> Formatear JSON
-                </Button>
-                <label className="inline-flex items-center gap-1.5 text-xs text-gray-600 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    className="h-3.5 w-3.5 accent-indigo-600"
-                    checked={jsonPrefs.sortKeys}
-                    onChange={(e) => setJsonPrefs({ sortKeys: e.target.checked })}
-                  />
-                  ordenar claves
-                </label>
-              </div>
-              <Button variant="outline" size="sm" onClick={() => transformBoth(sortLines)} title="Ordenar líneas alfabéticamente en ambos lados">
-                <ListOrdered /> Ordenar líneas
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => transformBoth(trimTrailing)} title="Quitar espacios al final de cada línea">
-                <RemoveFormatting /> Quitar espacios finales
-              </Button>
-              <div className="flex-1" />
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={clearAll}
-                disabled={!textOriginal && !textModified}
-                className="text-red-700 hover:text-red-800 hover:bg-red-50"
-              >
-                <Eraser /> Limpiar todo
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-
         {/* Resultado */}
-        <Card className="overflow-hidden py-0 gap-0">
-          <CardContent className="p-0">
-            <DiffResult original={textOriginal} modified={textModified} onApplyHunk={onApplyHunk} />
-          </CardContent>
-        </Card>
-      </div>
+        <div className="overflow-hidden border border-tinta bg-papel">
+          <DiffResult original={textOriginal} modified={textModified} onApplyHunk={onApplyHunk} />
+        </div>
+      </main>
     </div>
   );
 };

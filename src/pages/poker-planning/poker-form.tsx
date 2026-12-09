@@ -3,9 +3,9 @@ import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -24,15 +24,16 @@ export const PokerForm = ({ isOpen, onClose, mode }: PokerFormProps) => {
   const [roomName, setRoomName] = React.useState("");
   const [roomId, setRoomId] = React.useState("");
   const navigate = useNavigate();
+  const isCreate = mode === "create";
 
   const onJoinRoom = useCallback(async () => {
     if (!user) {
-      toast.error("No se pudo unirse a la sala :c");
+      toast.error("No pudimos unirte a la sala");
       return;
     }
     const res = await api.joinRoom(roomId, user?.name, user?.id);
     if (!res.id) {
-      toast.error("No se pudo unirse a la sala :c");
+      toast.error("No encontramos esa sala. Revisá el ID y probá de nuevo.");
       return;
     }
 
@@ -43,13 +44,11 @@ export const PokerForm = ({ isOpen, onClose, mode }: PokerFormProps) => {
         userName: user?.name,
       },
     });
-
-
   }, [roomId, user, roomName, navigate]);
 
   const onCreateRoom = useCallback(async () => {
     if (!user) {
-      toast.error("No se pudo crear la sala :c");
+      toast.error("No pudimos crear la sala");
       return;
     }
 
@@ -58,7 +57,7 @@ export const PokerForm = ({ isOpen, onClose, mode }: PokerFormProps) => {
       id: user?.id,
     });
     if (!res.id) {
-      toast.error("No se pudo crear la sala :c");
+      toast.error("No pudimos crear la sala");
       return;
     }
 
@@ -79,55 +78,64 @@ export const PokerForm = ({ isOpen, onClose, mode }: PokerFormProps) => {
 
   return (
     <Dialog open={isOpen} onOpenChange={onCloseForm}>
-      <DialogContent>
+      <DialogContent eyebrow={isCreate ? "01 · Planning Poker" : "02 · Unirse a Planning Poker"}>
         <DialogHeader>
           <DialogTitle>
-            {mode === "create" ? "Crear sala" : "Unirse a sala"}
+            {isCreate ? (
+              <>
+                Crear
+                <br />
+                sala
+              </>
+            ) : (
+              <>
+                Unirme
+                <br />a una sala
+              </>
+            )}
           </DialogTitle>
         </DialogHeader>
 
         <form
+          className="grid gap-5"
           onSubmit={(e) => {
             e.preventDefault();
-            onCreateRoom();
+            if (isCreate) {
+              onCreateRoom();
+            } else {
+              onJoinRoom();
+            }
           }}
         >
-          <div className="mt-4 mb-2">
+          <div className="grid gap-2">
+            <label htmlFor="poker-room-field" className="meta text-gris-oscuro">
+              {isCreate ? "Nombre de la sala" : "ID de la sala"}
+            </label>
             <Input
-              placeholder={
-                mode === "create"
-                  ? "Ingresa el nombre de la sala"
-                  : "Ingresa el ID de la sala"
-              }
-              value={mode === "create" ? roomName : roomId}
+              id="poker-room-field"
+              placeholder={isCreate ? "Sprint 48 · Frontend" : "[ xxxx-xx ]"}
+              value={isCreate ? roomName : roomId}
               onChange={(e) => {
-                if (mode === "create") {
+                if (isCreate) {
                   setRoomName(e.target.value);
                 } else {
                   setRoomId(e.target.value);
                 }
               }}
               required
-              className="mt-2"
+              className={isCreate ? "" : "font-mono tracking-wider"}
             />
           </div>
 
-          <DialogFooter>
-            <Button
-              type="submit"
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                if (mode === "create") {
-                  onCreateRoom();
-                } else {
-                  onJoinRoom();
-                }
-              }}
-            >
-              {mode === "create" ? "Crear" : "Unirse"}
-            </Button>
-          </DialogFooter>
+          {isCreate && (
+            <DialogDescription className="bg-kraft px-3.5 py-3 font-mono text-xs uppercase leading-normal text-tinta">
+              Después elegís la iteración de GitLab y compartís el ID con el equipo.
+            </DialogDescription>
+          )}
+
+          <Button type="submit" variant={isCreate ? "neon" : "default"} size="lg" className="h-[52px] w-full">
+            {isCreate ? "Crear y entrar" : "Entrar"}
+          </Button>
         </form>
       </DialogContent>
     </Dialog>

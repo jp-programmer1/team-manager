@@ -45,17 +45,17 @@ export const DiffEditor = ({ label, value, onChange, placeholder, tone }: DiffEd
   };
 
   return (
-    <div className="flex flex-col min-w-0">
-      <div className="flex items-center justify-between px-3 py-2 border-b border-gray-200">
-        <div className="flex items-center gap-2">
+    <div className="flex min-w-0 flex-col bg-papel">
+      <div className="flex items-center justify-between border-b border-tinta/15 px-3.5 py-2">
+        <div className="flex items-center gap-2.5">
           <span
             className={cn(
               "h-2.5 w-2.5 rounded-full",
-              tone === "original" ? "bg-red-400" : "bg-green-500",
+              tone === "original" ? "bg-naranja" : "bg-neon-fuerte",
             )}
           />
-          <span className="text-sm font-medium text-gray-700">{label}</span>
-          <span className="text-xs text-gray-400">{lineCount} líneas</span>
+          <span className="font-display text-base font-extrabold uppercase">{label}</span>
+          <span className="font-mono text-[11px] text-gris-oscuro">{String(lineCount).padStart(2, "0")} líneas</span>
         </div>
         <div className="flex items-center gap-1">
           <input
@@ -81,8 +81,8 @@ export const DiffEditor = ({ label, value, onChange, placeholder, tone }: DiffEd
 
       <div
         className={cn(
-          "relative flex h-[380px] font-mono text-[13px] leading-5",
-          dragging && "ring-2 ring-inset ring-indigo-400 bg-indigo-50/50",
+          "relative flex h-[380px] font-mono text-[13px] leading-[22px]",
+          dragging && "ring-2 ring-inset ring-bosque bg-lima/30",
         )}
         onDragOver={(e) => {
           e.preventDefault();
@@ -98,7 +98,7 @@ export const DiffEditor = ({ label, value, onChange, placeholder, tone }: DiffEd
         <div
           ref={gutterRef}
           aria-hidden
-          className="select-none overflow-hidden whitespace-pre text-right py-2 pl-2 pr-3 text-gray-400 bg-gray-50 border-r border-gray-200 min-w-[3rem]"
+          className="select-none overflow-hidden whitespace-pre text-right py-2 pl-2 pr-3 text-gris bg-crema border-r border-tinta/15 min-w-[3rem]"
         >
           {lineNumbers}
         </div>
@@ -123,10 +123,10 @@ export const DiffEditor = ({ label, value, onChange, placeholder, tone }: DiffEd
               requestAnimationFrame(() => el.setSelectionRange(s + 2, s + 2));
             }
           }}
-          className="flex-1 resize-none bg-white py-2 px-3 outline-none whitespace-pre overflow-auto placeholder:text-gray-300"
+          className="flex-1 resize-none bg-papel py-2 px-3.5 text-tinta outline-none whitespace-pre overflow-auto placeholder:text-gris"
         />
         {!value && (
-          <span className="pointer-events-none absolute bottom-3 right-4 text-xs text-gray-300">
+          <span className="pointer-events-none absolute bottom-3 right-4 font-mono text-[11px] uppercase text-gris">
             Pegá texto o arrastrá un archivo
           </span>
         )}
@@ -142,7 +142,7 @@ const IconButton = ({
   <button
     type="button"
     className={cn(
-      "p-1.5 rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-900 disabled:opacity-30 disabled:pointer-events-none",
+      "flex size-9 items-center justify-center rounded-full text-gris-oscuro hover:bg-tinta hover:text-crema disabled:opacity-30 disabled:pointer-events-none",
       className,
     )}
     {...props}

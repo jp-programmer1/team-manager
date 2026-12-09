@@ -9,14 +9,19 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { api } from "@/services/api";
 import { useAuth } from "@/context/auth-context";
+import { cn } from "@/lib/utils";
 import type { GitlabIssues, GitlabIteration } from "@/types/gitlab.type";
-
 
 interface ModalGitlabIterationsProps {
   isOpen: boolean;
   onClose: () => void;
   onFinished: (iteration: GitlabIteration, issues: GitlabIssues[]) => void;
 }
+
+const shortDate = (value: string) =>
+  value
+    ? new Date(value).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit" })
+    : "--/--";
 
 export const ModalGitlabIterations: React.FC<ModalGitlabIterationsProps> = ({
   isOpen,
@@ -25,21 +30,19 @@ export const ModalGitlabIterations: React.FC<ModalGitlabIterationsProps> = ({
 }) => {
   const { user } = useAuth();
   const [groupId, setGroupId] = useState<string | null>(localStorage.getItem("groupId"));
-  const [selectedIterationId, setSelectedIterationId] = useState<string | null>(
-    null
-  );
+  const [selectedIterationId, setSelectedIterationId] = useState<string | null>(null);
   const [iterations, setIterations] = useState<GitlabIteration[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const getIterations = useCallback(async () => {
     if (!groupId) {
-      setError("Por favor ingresa el ID del grupo");
+      setError("Ingresá el ID del grupo");
       return;
     }
 
     if (!user?.accessToken) {
-      setError("No se encontró el token de autenticación");
+      setError("No encontramos tu sesión de GitLab. Volvé a entrar.");
       return;
     }
 
@@ -51,9 +54,7 @@ export const ModalGitlabIterations: React.FC<ModalGitlabIterationsProps> = ({
       setIterations(response);
     } catch (error) {
       console.error("Error al obtener iteraciones:", error);
-      setError(
-        "No se pudieron cargar las iteraciones. Verifica el ID del grupo y tus permisos."
-      );
+      setError("No pudimos cargar las iteraciones. Revisá el ID del grupo y tus permisos.");
     } finally {
       setIsLoading(false);
     }
@@ -64,16 +65,16 @@ export const ModalGitlabIterations: React.FC<ModalGitlabIterationsProps> = ({
       return;
     }
     if (!user?.accessToken) {
-      setError("No se encontró el token de autenticación");
+      setError("No encontramos tu sesión de GitLab. Volvé a entrar.");
       return;
     }
+    setIsLoading(true);
     const issues = await api.getIssues(user.accessToken, groupId, selectedIterationId);
-    const selectedIteration = iterations.find(
-      (iteration) => iteration.id === selectedIterationId
-    );
+    setIsLoading(false);
+    const selectedIteration = iterations.find((iteration) => iteration.id === selectedIterationId);
 
     if (!selectedIteration) {
-      setError("No se encontró la iteración seleccionada");
+      setError("No encontramos la iteración elegida");
       return;
     }
     localStorage.setItem("groupId", groupId);
@@ -83,120 +84,103 @@ export const ModalGitlabIterations: React.FC<ModalGitlabIterationsProps> = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent>
+      <DialogContent eyebrow="03 · GitLab" className="sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Gitlab Iterations</DialogTitle>
+          <DialogTitle>
+            Elegí la
+            <br />
+            <span className="text-bosque">iteración</span>
+          </DialogTitle>
         </DialogHeader>
-        <div className="mt-4">
-          <div>
-            <label
-              htmlFor="groupId"
-              className="block text-sm font-medium text-gray-700 mb-1"
-            >
-              ID del Grupo de GitLab
-            </label>
+
+        <form
+          className="grid gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            getIterations();
+          }}
+        >
+          <label htmlFor="groupId" className="meta text-gris-oscuro">
+            ID del grupo de GitLab
+          </label>
+          <div className="flex gap-2">
             <Input
               id="groupId"
               placeholder="Ej: 12345678"
               value={groupId || ""}
               onChange={(e) => setGroupId(e.target.value)}
               required
-              className="w-full"
+              className="font-mono text-base"
             />
-          </div>
-          <div className="flex justify-end mt-2">
-            <Button
-              type="button"
-              variant={"secondary"}
-              size={"sm"}
-              onClick={getIterations}
-              disabled={isLoading || !groupId}
-            >
-              {isLoading ? "Cargando..." : "Cargar iteraciones"}
+            <Button type="submit" variant="outline" className="h-12 shrink-0" disabled={isLoading || !groupId}>
+              {isLoading && !iterations.length ? "Cargando…" : "Cargar"}
             </Button>
           </div>
+        </form>
 
-          {iterations.length > 0 && (
-            <div className="mt-4">
-              <h3 className="text-sm font-medium text-gray-700 mb-2">
-                Iteraciones disponibles:
-              </h3>
-              <div className="space-y-2 max-h-60 overflow-y-auto">
-                {iterations.map((iteration) => (
-                  <div
-                    key={iteration.id}
-                    className={`p-4 border rounded-lg cursor-pointer transition-colors ${
-                      selectedIterationId === iteration.id
-                        ? "border-blue-500 bg-blue-50 ring-2 ring-blue-200"
-                        : "border-gray-200 hover:bg-gray-50"
-                    }`}
-                    onClick={() => {
-                      setSelectedIterationId(iteration.id);
-                    }}
-                  >
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <h4 className="font-medium text-gray-900">
-                          {iteration.title || `Iteración #${iteration.iid}`}
-                        </h4>
-                        {iteration.description && (
-                          <p className="text-sm text-gray-500 mt-1">
-                            {iteration.description}
-                          </p>
-                        )}
-                      </div>
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                        #{iteration.iid}
+        {iterations.length > 0 && (
+          <fieldset className="m-0 flex max-h-64 flex-col overflow-y-auto border-0 border-t-2 border-tinta p-0">
+            <legend className="meta mb-2 text-gris-oscuro">Iteraciones</legend>
+            {iterations.map((iteration) => {
+              const isSelected = selectedIterationId === iteration.id;
+              return (
+                <label
+                  key={iteration.id}
+                  className={cn(
+                    "flex min-h-11 cursor-pointer items-center gap-3 border-b border-tinta/15 px-2.5 py-3",
+                    isSelected ? "bg-lima" : "hover:bg-kraft",
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="iteration"
+                    checked={isSelected}
+                    onChange={() => setSelectedIterationId(iteration.id)}
+                    className="size-[18px] accent-bosque"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-display text-[17px] font-extrabold uppercase">
+                      {iteration.title || `Iteración #${iteration.iid}`}
+                    </span>
+                    {iteration.description && (
+                      <span className="block truncate text-sm font-semibold text-gris-texto">
+                        {iteration.description}
                       </span>
-                    </div>
+                    )}
+                  </span>
+                  <span className="font-mono text-xs text-gris-oscuro">
+                    {shortDate(iteration.start_date)} → {shortDate(iteration.due_date)}
+                  </span>
+                  <span className="font-mono text-xs">#{iteration.iid}</span>
+                </label>
+              );
+            })}
+          </fieldset>
+        )}
 
-                    <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
-                      <div className="text-gray-600">
-                        <span className="font-medium">Inicio:</span>{" "}
-                        {new Date(iteration.start_date).toLocaleDateString()}
-                      </div>
-                      <div className="text-gray-600">
-                        <span className="font-medium">Fin:</span>{" "}
-                        {new Date(iteration.due_date).toLocaleDateString()}
-                      </div>
-                    </div>
+        {error && (
+          <p role="alert" className="meta m-0 text-naranja-texto">
+            {error}
+          </p>
+        )}
 
-                    <div className="mt-2 text-xs text-gray-500">
-                      Creada el{" "}
-                      {new Date(iteration.created_at).toLocaleString()}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {error && (
-            <div className="p-3 bg-red-50 text-red-700 rounded-md text-sm">
-              {error}
-            </div>
-          )}
-          {iterations.length > 0 && (
-            <div className="flex justify-end space-x-2 mt-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={onClose}
-                disabled={isLoading}
-              >
-                Cancelar
-              </Button>
-              <Button
-                type="button"
-                variant="default"
-                onClick={onAccept}
-                disabled={isLoading || !selectedIterationId}
-              >
-                {isLoading ? "Cargando..." : "Aceptar"}
-              </Button>
-            </div>
-          )}
-        </div>
+        {iterations.length > 0 && (
+          <div className="flex flex-col-reverse gap-2 sm:flex-row">
+            <Button type="button" variant="outline" size="lg" className="h-[52px]" onClick={onClose} disabled={isLoading}>
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              variant="neon"
+              size="lg"
+              className="h-[52px] flex-1"
+              onClick={onAccept}
+              disabled={isLoading || !selectedIterationId}
+            >
+              {isLoading ? "Cargando…" : "Traer issues"}
+            </Button>
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );

@@ -15,17 +15,15 @@ import { GitLabCallback } from "./components/auth/GitLabCallback";
 import { RoomPage } from "./pages/poker-planning/room-page";
 import { LoginPage } from "./pages/login-page";
 import { DiffPage } from "./pages/diff/diff-page";
+import { LoadingScreen } from "./components/patio/loading-screen";
+import { Toaster } from "sonner";
 
 // Componente de ruta protegida
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const { user, isLoading } = useAuth();
 
   if (isLoading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <div className="h-12 w-12 animate-spin rounded-full border-b-2 border-primary"></div>
-      </div>
-    );
+    return <LoadingScreen />;
   }
 
   if (!user) {
@@ -39,6 +37,20 @@ const App = () => {
   return (
     <AuthProvider>
       <Router>
+        <Toaster
+          position="bottom-right"
+          toastOptions={{
+            style: {
+              background: "#0F1513",
+              color: "#F4F3EB",
+              border: "1px solid #68F12B",
+              borderRadius: 0,
+              fontFamily: '"Geist Mono", ui-monospace, monospace',
+              fontSize: 12,
+              textTransform: "uppercase",
+            },
+          }}
+        />
         <Routes>
           <Route path="/" element={<LoginPage />} />
           <Route path="/auth/gitlab/callback" element={<GitLabCallback />} />

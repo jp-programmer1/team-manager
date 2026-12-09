@@ -2,9 +2,9 @@ import React, { useCallback } from "react";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -17,23 +17,24 @@ type DiffFormProps = {
   onClose: () => void;
   mode: string;
 };
-// https://storage.googleapis.com/front-config/importmaps/prod/importmap.json
+
 export const DiffForm = ({ isOpen, onClose, mode }: DiffFormProps) => {
   const { user } = useAuth();
 
   const [roomName, setRoomName] = React.useState("");
   const [roomId, setRoomId] = React.useState("");
+  const isCreate = mode === "create";
 
   const navigate = useNavigate();
 
   const onJoinRoom = useCallback(async () => {
     if (!user) {
-      toast.error("No se pudo unirse a la sala :c");
+      toast.error("No pudimos unirte a la sala");
       return;
     }
     const res = await api.joinRoom(roomId, user?.name, user?.id, true);
     if (!res.id) {
-      toast.error("No se pudo unirse a la sala :c");
+      toast.error("No encontramos esa sala. Revisá el ID y probá de nuevo.");
       return;
     }
 
@@ -48,16 +49,20 @@ export const DiffForm = ({ isOpen, onClose, mode }: DiffFormProps) => {
 
   const onCreateRoom = useCallback(async () => {
     if (!user) {
-      toast.error("No se pudo crear la sala :c");
+      toast.error("No pudimos crear la sala");
       return;
     }
 
-    const res = await api.createRoom(roomName, {
-      name: user?.name,
-      id: user?.id,
-    }, true);
+    const res = await api.createRoom(
+      roomName,
+      {
+        name: user?.name,
+        id: user?.id,
+      },
+      true,
+    );
     if (!res.id) {
-      toast.error("No se pudo crear la sala :c");
+      toast.error("No pudimos crear la sala");
       return;
     }
 
@@ -78,61 +83,69 @@ export const DiffForm = ({ isOpen, onClose, mode }: DiffFormProps) => {
 
   return (
     <Dialog open={isOpen} onOpenChange={onCloseForm}>
-      <DialogContent>
+      <DialogContent eyebrow={isCreate ? "01 · Diff" : "02 · Unirse a Diff"}>
         <DialogHeader>
           <DialogTitle>
-            {mode === "create" ? "Crear sala" : "Unirse a sala"}
+            {isCreate ? (
+              <>
+                Crear
+                <br />
+                diff
+              </>
+            ) : (
+              <>
+                Unirme
+                <br />a un diff
+              </>
+            )}
           </DialogTitle>
         </DialogHeader>
 
         <form
+          className="grid gap-5"
           onSubmit={(e) => {
             e.preventDefault();
-            onCreateRoom();
+            if (isCreate) {
+              onCreateRoom();
+            } else {
+              onJoinRoom();
+            }
           }}
         >
-          {mode === "create" && (
-            <div className="mt-2 mb-2">
-              <label className="block mb-2">Nombre de la sala</label>
-              <div className="flex gap-2">
-                <Input
-                  type="text"
-                  required
-                  value={roomName}
-                  onChange={(e) => setRoomName(e.target.value)}
-                />
-              </div>
-            </div>
-          )}
-          {mode === "join" && (
-            <div className="mt-2 mb-2">
-              <label className="block mb-2">ID de la sala</label>
+          <div className="grid gap-2">
+            <label htmlFor="diff-room-field" className="meta text-gris-oscuro">
+              {isCreate ? "Nombre de la sala" : "ID de la sala"}
+            </label>
+            {isCreate ? (
               <Input
-                placeholder="Ingresa el ID de la sala"
+                id="diff-room-field"
+                type="text"
+                placeholder="Textos landing v2"
+                required
+                value={roomName}
+                onChange={(e) => setRoomName(e.target.value)}
+              />
+            ) : (
+              <Input
+                id="diff-room-field"
+                placeholder="[ xxxx-xx ]"
                 value={roomId}
                 onChange={(e) => setRoomId(e.target.value)}
                 required
-                className="mt-2"
+                className="font-mono tracking-wider"
               />
-            </div>
+            )}
+          </div>
+
+          {isCreate && (
+            <DialogDescription className="bg-kraft px-3.5 py-3 font-mono text-xs uppercase leading-normal text-tinta">
+              Compartí el ID y todos editan el original y el modificado a la vez.
+            </DialogDescription>
           )}
 
-          <DialogFooter>
-            <Button
-              type="submit"
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                if (mode === "create") {
-                  onCreateRoom();
-                } else {
-                  onJoinRoom();
-                }
-              }}
-            >
-              {mode === "create" ? "Crear" : "Unirse"}
-            </Button>
-          </DialogFooter>
+          <Button type="submit" variant={isCreate ? "neon" : "default"} size="lg" className="h-[52px] w-full">
+            {isCreate ? "Crear y entrar" : "Entrar"}
+          </Button>
         </form>
       </DialogContent>
     </Dialog>

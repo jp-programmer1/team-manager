@@ -1,21 +1,9 @@
 import { useParams, useNavigate } from "react-router-dom";
-import { ExternalLink, LogOut } from "lucide-react";
+import { Copy, ExternalLink, RefreshCw } from "lucide-react";
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { api, socket } from "../../services/api";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
 import JSConfetti from "js-confetti";
-import {
-  Users,
-  Eye,
-  EyeOff,
-  RotateCcw,
-  CheckCircle,
-  Circle,
-} from "lucide-react";
 import type { User } from "@/types/user.type";
 import { useAuth } from "@/context/auth-context";
 import { ModalGitlabIterations } from "./modal-gitlab-iterations";
@@ -26,6 +14,9 @@ import type {
 } from "@/types/gitlab.type";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
+import { AppHeader } from "@/components/patio/app-header";
+import { getInitials } from "@/components/patio/patio-mark";
 const jsConfetti = new JSConfetti();
 
 const fibonacciCards = ["1", "2", "3", "5", "8", "13"];
@@ -43,6 +34,7 @@ export const RoomPage = () => {
   const [ownerId, setOwnerId] = useState();
   const [roomName, setRoomName] = useState();
   const [weight, setWeight] = useState<number | null>(null);
+  const [showIterations, setShowIterations] = useState(false);
   const { user } = useAuth();
   const userId = user?.id;
   const username = user?.name;
@@ -133,7 +125,7 @@ export const RoomPage = () => {
           : Number((sum / data.length).toFixed(2)),
       };
       setVotes(dataVotes);
-      jsConfetti.addConfetti();
+      jsConfetti.addConfetti({ confettiColors: ["#68F12B", "#C4FF6B", "#FAB700", "#F65500", "#245535", "#F4F3EB"] });
     });
 
     socket.on("votesReset", () => {
@@ -254,295 +246,326 @@ export const RoomPage = () => {
     [roomId]
   );
 
+
+  const copyRoomId = useCallback(async () => {
+    try {
+      await navigator.clipboard.writeText(roomId ?? "");
+      toast.success("ID de la sala copiado");
+    } catch {
+      toast.error("No se pudo copiar");
+    }
+  }, [roomId]);
+
+  const pendingIssues = useMemo(
+    () => informGitlab?.issues?.filter((issue) => !issue.weight) ?? [],
+    [informGitlab?.issues]
+  );
+  const currentIssue = useMemo(
+    () => informGitlab?.issues?.find((issue) => issue.iid === selectedIssue),
+    [informGitlab?.issues, selectedIssue]
+  );
+  const votedCount = users.filter((p) => p.voted).length;
+  const hasConsensus = Boolean(votes?.data.length) && Boolean(votes?.data.every((v) => v === votes.data[0]));
+  const pickedLabel = !selectedCard
+    ? "[ Elegí una carta ]"
+    : selectedCard === "120"
+      ? "[ Pasaste el turno ]"
+      : `[ Elegiste ${selectedCard} ]`;
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
-      <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <div className="mb-6">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h1 className="text-3xl font-bold text-gray-900">
-                Sala: {roomName}
-              </h1>
+    <div className="min-h-screen bg-tinta text-crema">
+      <AppHeader active="poker" />
+
+      {/* Encabezado de la sala */}
+      <section className="mx-auto flex max-w-[1440px] flex-wrap items-end justify-between gap-6 border-b border-panel px-[clamp(16px,2.2vw,32px)] pb-6 pt-10">
+        <div className="flex min-w-0 flex-col gap-3">
+          <div className="meta flex flex-wrap gap-4 text-gris">
+            <span>[ Sala · {roomId} ]</span>
+            {informGitlab?.iteration.iid ? <span>Iteración #{informGitlab.iteration.iid}</span> : null}
+            <span className="text-neon">● En vivo</span>
+          </div>
+          <h1 className="m-0 break-words font-display text-[clamp(44px,6vw,88px)] font-black uppercase leading-[0.88] tracking-[-0.02em]">
+            {roomName ?? "Planning Poker"}
+          </h1>
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Button variant="outline-dark" className="font-mono text-xs font-normal" onClick={copyRoomId}>
+            <Copy className="size-3.5" />
+            Copiar ID
+          </Button>
+          <span className="inline-flex h-11 items-center rounded-full border border-linea px-5 font-mono text-xs uppercase">
+            {String(users.length).padStart(2, "0")} personas
+          </span>
+          {isOwner && (
+            <Button
+              variant="destructive"
+              className="font-mono text-xs font-normal text-naranja-suave"
+              onClick={() => socket.emit("closeRoom", { roomId })}
+            >
+              Cerrar sala
+            </Button>
+          )}
+        </div>
+      </section>
+
+      <main className="mx-auto flex max-w-[1440px] flex-wrap items-start gap-8 px-[clamp(16px,2.2vw,32px)] pb-16 pt-8">
+        <div className="flex min-w-0 flex-[999_1_640px] flex-col gap-8">
+          {/* Issue actual + lista de la iteración */}
+          <div className="flex flex-wrap gap-px border border-panel bg-panel">
+            <div className="flex min-w-0 flex-[3_1_360px] flex-col gap-4 bg-kraft p-6 text-tinta">
+              <div className="meta flex justify-between gap-4">
+                <span>[ Votando ahora ]</span>
+                {currentIssue && (
+                  <a
+                    href={currentIssue.web_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-bosque hover:underline"
+                  >
+                    Abrir en GitLab <ExternalLink className="size-3" />
+                  </a>
+                )}
+              </div>
+              {currentIssue ? (
+                <>
+                  <span className="font-mono text-sm">#{currentIssue.iid}</span>
+                  <h2 className="m-0 font-display text-4xl font-black uppercase leading-none">{currentIssue.title}</h2>
+                </>
+              ) : (
+                <h2 className="m-0 font-display text-4xl font-black uppercase leading-none text-gris-oscuro">
+                  {isOwner ? "Elegí una issue de la lista" : "Esperando que el dueño elija una issue"}
+                </h2>
+              )}
+              <div aria-hidden="true" className="mt-auto h-3 bg-barras opacity-70" />
             </div>
-            <div className="flex items-center gap-4">
-              <Badge variant="secondary" className="flex items-center gap-2">
-                <Users className="w-4 h-4" />
-                {users.length} participantes
-              </Badge>
+
+            <div className="flex min-w-0 flex-[2_1_280px] flex-col bg-tinta">
+              <div className="meta flex items-center justify-between border-b border-panel px-4 py-3.5 text-[11px] text-gris">
+                <span>Sin peso · {String(pendingIssues.length).padStart(2, "0")}</span>
+                {isOwner && (
+                  <button
+                    type="button"
+                    onClick={() => setShowIterations(true)}
+                    className="inline-flex items-center gap-1.5 uppercase hover:text-neon"
+                  >
+                    Cambiar <RefreshCw className="size-3" />
+                  </button>
+                )}
+              </div>
+              <div className="max-h-80 overflow-y-auto">
+                {pendingIssues.length === 0 && (
+                  <p className="meta m-0 px-4 py-6 text-gris">
+                    {informGitlab?.iteration.iid ? "[ No quedan issues sin peso ]" : "[ Sin iteración conectada ]"}
+                  </p>
+                )}
+                {pendingIssues.map((issue) => {
+                  const isSelected = selectedIssue === issue.iid;
+                  return (
+                    <div
+                      key={issue.iid}
+                      className={cn(
+                        "flex items-center border-l-4",
+                        isSelected ? "border-neon bg-panel" : "border-transparent hover:bg-panel",
+                      )}
+                    >
+                      <button
+                        type="button"
+                        disabled={!isOwner}
+                        onClick={() => handleSelectedIssue(issue.iid)}
+                        title={issue.title}
+                        className="flex min-w-0 flex-1 items-baseline gap-3 py-3 pl-4 text-left text-[15px] font-semibold disabled:cursor-default"
+                      >
+                        <span className={cn("font-mono text-xs", isSelected ? "text-neon" : "text-gris")}>
+                          #{issue.iid}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate">{issue.title}</span>
+                      </button>
+                      <a
+                        href={issue.web_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Abrir #${issue.iid} en GitLab`}
+                        className="flex size-11 shrink-0 items-center justify-center text-gris hover:text-neon"
+                      >
+                        <ExternalLink className="size-4" />
+                      </a>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Cartas */}
+          <div className="flex flex-col gap-5">
+            <div className="flex flex-wrap items-baseline justify-between gap-3">
+              <h3 className="m-0 font-display text-[32px] font-black uppercase">Tu estimación</h3>
+              <span className="meta text-gris">{pickedLabel}</span>
+            </div>
+            <div className="flex flex-wrap items-end gap-3.5 pt-3">
+              {fibonacciCards.map((card) => {
+                const isPicked = selectedCard === card;
+                return (
+                  <button
+                    key={card}
+                    type="button"
+                    aria-pressed={isPicked}
+                    disabled={Boolean(votes)}
+                    onClick={() => onSelectedCard(card)}
+                    className={cn(
+                      "flex h-[136px] w-24 flex-col items-center justify-between border border-tinta p-2.5 font-display text-tinta transition-transform disabled:cursor-not-allowed disabled:opacity-60",
+                      isPicked
+                        ? "-translate-y-3 -rotate-3 bg-neon shadow-carta"
+                        : "bg-crema enabled:hover:-translate-y-1.5",
+                    )}
+                  >
+                    <span className="self-start font-mono text-[11px]">{card}</span>
+                    <span className="text-[52px] font-black leading-none">{card}</span>
+                    <span className="self-end font-mono text-[11px]">PTS</span>
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                aria-pressed={selectedCard === "120"}
+                disabled={Boolean(votes)}
+                onClick={() => onSelectedCard("120")}
+                className={cn(
+                  "h-[136px] border border-dashed px-5 font-mono text-xs uppercase disabled:cursor-not-allowed disabled:opacity-60",
+                  selectedCard === "120" ? "border-neon text-neon" : "border-gris text-crema hover:border-crema",
+                )}
+              >
+                Pasar turno
+              </button>
+            </div>
+          </div>
+
+          {/* Resultados */}
+          {votes && (
+            <div className="relative mt-3 flex flex-wrap bg-crema text-tinta">
+              <span
+                aria-hidden="true"
+                className="absolute -top-5 right-7 flex size-[92px] -rotate-12 items-center justify-center rounded-full border-2 border-dashed border-bosque bg-crema text-center font-mono text-xs uppercase leading-[15px] text-bosque"
+              >
+                {hasConsensus ? (
+                  <>
+                    Hay
+                    <br />
+                    consenso
+                  </>
+                ) : (
+                  <>
+                    Sin
+                    <br />
+                    consenso
+                  </>
+                )}
+              </span>
+              <div className="flex flex-[1_1_200px] flex-col gap-2 border-r border-tinta/15 p-6">
+                <span className="meta text-[11px] text-gris-oscuro">Promedio</span>
+                <span className="font-display text-7xl font-black leading-[0.9]">
+                  {votes.sum.toLocaleString("es-AR")}
+                </span>
+              </div>
+              <div className="flex flex-[2_1_280px] flex-col gap-3 border-r border-tinta/15 p-6">
+                <span className="meta text-[11px] text-gris-oscuro">
+                  Votos · {String(votes.data.length).padStart(2, "0")} de {String(users.length).padStart(2, "0")}
+                </span>
+                <div className="flex flex-wrap gap-2 font-mono text-base">
+                  {votes.data.map((v, i) => (
+                    <span
+                      key={`${v}-${i}`}
+                      className={cn("border border-tinta px-3 py-1.5", v === selectedCard && "bg-neon")}
+                    >
+                      {v}
+                    </span>
+                  ))}
+                  {votes.data.length === 0 && <span className="meta text-gris-oscuro">Todos pasaron el turno</span>}
+                </div>
+              </div>
               {isOwner && (
-                <Button
-                  title="Cerrar Sala"
-                  variant="ghost"
-                  onClick={() => socket.emit("closeRoom", { roomId })}
+                <form
+                  className="flex flex-[2_1_280px] flex-col gap-3 p-6"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    onSetWeight(weight || votes?.sum);
+                    setWeight(null);
+                  }}
                 >
-                  <LogOut className="w-4 h-4 text-red-700" />
-                </Button>
+                  <label htmlFor="peso" className="meta text-[11px] text-gris-oscuro">
+                    Peso para {currentIssue ? `#${currentIssue.iid}` : "la issue"}
+                  </label>
+                  <div className="flex gap-2">
+                    <Input
+                      id="peso"
+                      type="number"
+                      value={weight || votes?.sum}
+                      onChange={(e) => setWeight(Number(e.target.value))}
+                      className="w-[88px] font-mono text-xl"
+                    />
+                    <Button type="submit" className="h-12 flex-1" disabled={!selectedIssue}>
+                      Guardar en GitLab
+                    </Button>
+                  </div>
+                </form>
               )}
             </div>
-          </div>
+          )}
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-          <div className="lg:col-span-3 space-y-2">
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-4 h-[20px]">
-                  {`Iteración #${informGitlab?.iteration.iid || ""}`}
-                  {selectedCard && (
-                    <Badge variant="secondary">
-                      Seleccionada:{" "}
-                      {selectedCard === "120" ? "Pasar Turno" : selectedCard}
-                    </Badge>
+        {/* Lateral */}
+        <aside className="flex min-w-0 flex-[1_1_320px] flex-col gap-6">
+          <div className="border border-panel">
+            <div className="meta flex justify-between border-b border-panel px-4 py-3.5 text-gris">
+              <span>[ Participantes ]</span>
+              <span>
+                {String(votedCount).padStart(2, "0")} / {String(users.length).padStart(2, "0")} votaron
+              </span>
+            </div>
+            {users.map((participant) => (
+              <div key={participant.id} className="flex items-center gap-3 border-b border-panel px-4 py-3 last:border-b-0">
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "flex size-8 items-center justify-center rounded-full text-xs font-extrabold",
+                    participant.voted ? "bg-lima text-tinta" : "bg-panel text-gris",
                   )}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-12 max-h-80 overflow-y-auto">
-                  {informGitlab?.issues
-                    ?.filter((issue) => !issue.weight)
-                    .map((issue) => (
-                      <div
-                        key={issue.iid}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          e.preventDefault();
-                          if (isOwner) {
-                            handleSelectedIssue(issue.iid);
-                          }
-                        }}
-                        className={`col-span-12 flex items-center gap-2 p-2 rounded-md cursor-pointer ${
-                          selectedIssue === issue.iid
-                            ? "bg-slate-500 text-white"
-                            : ""
-                        }`}
-                      >
-                        <span className="font-bold">#{issue.iid}</span>
-                        <span className="flex-1 truncate" title={issue.title}>
-                          {issue.title}
-                        </span>
-                        <ExternalLink
-                          className={`h-4 w-4 cursor-pointer flex-shrink-0 text-muted-foreground hover:text-foreground ${
-                            selectedIssue === issue.iid ? "text-white" : ""
-                          }`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            window.open(
-                              issue.web_url,
-                              "_blank",
-                              "noopener,noreferrer"
-                            );
-                          }}
-                        />
-                      </div>
-                    ))}
-                </div>
-              </CardContent>
-            </Card>
+                >
+                  {getInitials(participant.username)}
+                </span>
+                <span className="min-w-0 flex-1 truncate font-display text-[15px] font-extrabold uppercase">
+                  {participant.username}
+                </span>
+                <span className={cn("meta", participant.voted ? "text-neon" : "text-gris")}>
+                  {participant.voted ? "● Votó" : "○ Esperando"}
+                </span>
+              </div>
+            ))}
+          </div>
 
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-4 h-[20px]">
-                  Selecciona tu estimación
-                  {selectedCard && (
-                    <Badge variant="secondary">
-                      Seleccionada:{" "}
-                      {selectedCard === "120" ? "Pasar Turno" : selectedCard}
-                    </Badge>
-                  )}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-6 md:grid-cols-12 gap-3">
-                  {fibonacciCards.map((card) => (
-                    <Button
-                      key={card}
-                      variant={selectedCard === card ? "default" : "outline"}
-                      disabled={Boolean(votes)}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        onSelectedCard(card);
-                      }}
-                    >
-                      {card}
-                    </Button>
-                  ))}
-                </div>
-
-                <div className="flex gap-3 mt-6">
-                  <Button
-                    variant={selectedCard === "120" ? "default" : "outline"}
-                    disabled={Boolean(votes)}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      onSelectedCard("120");
-                    }}
-                  >
-                    Pasar turno
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-            {/* Resultados (cuando se revelan) */}
-            {votes && (
-              <Card className="mt-5">
-                <CardHeader>
-                  <CardTitle>Resultados</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-2">
-                    <div className="flex justify-between items-center">
-                      <span className="text-sm">Promedio:</span>
-                      <Badge variant="default">{votes.sum}</Badge>
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-sm">Consenso:</span>
-                      <Badge variant="secondary">
-                        {votes.data.every((v) => v === votes.data[0])
-                          ? "Sí"
-                          : "No"}
-                      </Badge>
-                    </div>
-                    <div className="text-xs text-gray-500 mt-2">
-                      Votos: {votes.data.join(", ")}
-                    </div>
-
-                    {isOwner && (
-                      <div>
-                        <div className="flex gap-2">
-                          <Input
-                            type="number"
-                            value={weight || votes?.sum}
-                            onChange={(e) => setWeight(Number(e.target.value))}
-                          />
-                          <Button
-                            onClick={() => {
-                              onSetWeight(weight || votes?.sum);
-                              setWeight(null);
-                            }}
-                          >
-                            Asignar Puntaje
-                          </Button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
+          <div className="flex flex-col gap-2.5">
+            <span className="meta text-gris">[ Controles{isOwner ? " · dueño" : ""} ]</span>
+            <Button variant="neon" size="lg" disabled={!isOwner} onClick={onRevealed}>
+              {votes ? "Ocultar votos" : "Revelar votos"}
+            </Button>
+            <Button variant="outline-dark" className="h-12" disabled={!isOwner} onClick={onResetVotes}>
+              Nueva ronda
+            </Button>
+            {isOwner && (
+              <Button variant="outline-dark" className="h-12" onClick={() => setShowIterations(true)}>
+                Cambiar iteración
+              </Button>
             )}
+            {!isOwner && <p className="meta m-0 text-gris">Sólo el dueño revela los votos y cambia de ronda.</p>}
           </div>
+        </aside>
+      </main>
 
-          {/* Panel lateral */}
-          <div className="space-y-6">
-            {/* Participantes */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Users className="w-5 h-5" />
-                  Participantes
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  {users.map((participant) => (
-                    <div
-                      key={participant.id}
-                      className="flex items-center gap-3"
-                    >
-                      <Avatar className="w-8 h-8">
-                        <AvatarImage
-                          src={participant.avatar || "/placeholder.svg"}
-                          alt={participant.username}
-                        />
-                        <AvatarFallback>
-                          {participant.username
-                            .split(" ")
-                            .map((n) => n[0])
-                            .join("")}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium truncate">
-                          {participant.username}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-1">
-                        {participant.voted ? (
-                          <CheckCircle className="w-4 h-4 text-green-500" />
-                        ) : (
-                          <Circle className="w-4 h-4 text-gray-400" />
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Controles de la sesión */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Controles</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <Button
-                  disabled={!isOwner}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-
-                    onRevealed();
-                  }}
-                  className="w-full flex items-center gap-2"
-                  variant={votes ? "secondary" : "default"}
-                >
-                  {votes ? (
-                    <>
-                      <EyeOff className="w-4 h-4" />
-                      Ocultar votos
-                    </>
-                  ) : (
-                    <>
-                      <Eye className="w-4 h-4" />
-                      Revelar votos
-                    </>
-                  )}
-                </Button>
-
-                <Button
-                  disabled={!isOwner}
-                  variant="outline"
-                  className="w-full flex items-center gap-2"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    e.preventDefault();
-                    onResetVotes();
-                  }}
-                >
-                  <RotateCcw className="w-4 h-4" />
-                  Nueva ronda
-                </Button>
-
-                <Separator />
-
-                <div className="text-center">
-                  <p className="text-sm text-gray-600 mb-2">
-                    Progreso de votación
-                  </p>
-                  <div className="text-2xl font-bold text-blue-600">
-                    {users.filter((p) => p.voted).length}/{users.length}
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        </div>
-      </div>
       <ModalGitlabIterations
-        isOpen={!informGitlab && isOwner}
+        isOpen={(!informGitlab || showIterations) && isOwner}
         onClose={() => {
+          setShowIterations(false);
+          if (informGitlab) return;
           setInformGitlab({
             iteration: {
               id: "",
