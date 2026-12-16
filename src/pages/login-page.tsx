@@ -52,6 +52,9 @@ export const LoginPage = () => {
           <span>
             <span className="text-neon">02</span> Diff
           </span>
+          <span>
+            <span className="text-neon">03</span> URL Parser
+          </span>
           <span>Mendoza · GMT-3</span>
         </div>
       </div>

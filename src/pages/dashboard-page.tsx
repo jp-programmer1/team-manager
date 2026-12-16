@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/auth-context";
 import { AppFooter, AppHeader } from "@/components/patio/app-header";
@@ -78,12 +79,12 @@ export const DashboardPage = () => {
             <h2 className="m-0 font-display text-[clamp(40px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.02em]">
               Elegí
               <br />
-              una sala.
+              herramienta.
             </h2>
             <span className="meta text-gris-oscuro">[ 02 — Herramientas ]</span>
           </div>
 
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(340px,100%),1fr))] gap-px border border-tinta bg-tinta">
+          <div className="grid gap-px md:grid-cols-2 xl:grid-cols-3 border border-tinta bg-tinta">
             {/* Planning Poker */}
             <div id="poker" className="flex flex-col gap-7 bg-crema p-8">
               <div className="meta flex justify-between">
@@ -150,6 +151,39 @@ export const DashboardPage = () => {
                 </Button>
                 <Button variant="outline" size="lg" className="h-12" onClick={() => setDiffMode("join")}>
                   Unirme con ID
+                </Button>
+              </div>
+            </div>
+
+            {/* URL Parser */}
+            <div id="url" className="flex flex-col gap-7 bg-crema p-8 md:col-span-2 xl:col-span-1">
+              <div className="meta flex justify-between">
+                <span className="text-gris-oscuro">03</span>
+                <span className="text-bosque">● Sin sala</span>
+              </div>
+              <div aria-hidden="true" className="h-[60px] overflow-hidden border border-tinta font-mono text-[13px] leading-5">
+                <div className="px-2.5">
+                  <span className="text-gris-oscuro">host</span> patioapps.com
+                </div>
+                <div className="bg-kraft px-2.5">
+                  <span className="text-gris-oscuro">ruta</span> /notas
+                </div>
+                <div className="px-2.5">
+                  <span className="text-gris-oscuro">tag&nbsp;</span> diseño
+                </div>
+              </div>
+              <div>
+                <h3 className="m-0 mb-2.5 font-display text-[40px] font-black uppercase leading-none">URL Parser</h3>
+                <p className="m-0 max-w-[460px] text-lg font-semibold leading-[1.35] text-gris-texto">
+                  Pegá una URL y ves el host, la ruta y cada parámetro decodificado, listos para copiar.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2.5">
+                <Button size="lg" className="h-12" asChild>
+                  <Link to="/url">
+                    <span className="size-2 rounded-full bg-neon" />
+                    Abrir
+                  </Link>
                 </Button>
               </div>
             </div>

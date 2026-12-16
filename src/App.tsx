@@ -15,6 +15,7 @@ import { GitLabCallback } from "./components/auth/GitLabCallback";
 import { RoomPage } from "./pages/poker-planning/room-page";
 import { LoginPage } from "./pages/login-page";
 import { DiffPage } from "./pages/diff/diff-page";
+import { UrlParserPage } from "./pages/url-parser/url-parser-page";
 import { LoadingScreen } from "./components/patio/loading-screen";
 import { Toaster } from "sonner";
 
@@ -75,6 +76,14 @@ const App = () => {
             element={
               <ProtectedRoute>
                 <DiffPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/url"
+            element={
+              <ProtectedRoute>
+                <UrlParserPage />
               </ProtectedRoute>
             }
           />

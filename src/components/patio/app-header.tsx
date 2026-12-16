@@ -4,12 +4,13 @@ import { useAuth } from "@/context/auth-context";
 import { cn } from "@/lib/utils";
 import { PatioMark, getInitials } from "./patio-mark";
 
-type Section = "inicio" | "poker" | "diff";
+type Section = "inicio" | "poker" | "diff" | "url";
 
 const sections: { id: Section; number: string; label: string; to: string }[] = [
   { id: "inicio", number: "01", label: "Inicio", to: "/dashboard" },
   { id: "poker", number: "02", label: "Planning Poker", to: "/dashboard#poker" },
   { id: "diff", number: "03", label: "Diff", to: "/dashboard#diff" },
+  { id: "url", number: "04", label: "URL Parser", to: "/url" },
 ];
 
 /** Barra superior en bloques, como la de patioapps.com. */
