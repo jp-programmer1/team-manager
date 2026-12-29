@@ -1,20 +1,19 @@
-import { Button } from "@/components/ui/button";
-import { AppHeader } from "@/components/patio/app-header";
-import { LoadingScreen } from "@/components/patio/loading-screen";
-import { getInitials } from "@/components/patio/patio-mark";
+import { RoomError } from "@/components/room-error";
+import { RoomHeader } from "@/components/room-header";
+import { AppShell } from "@/components/shell/app-shell";
+import { RoomSkeleton } from "@/components/shell/full-screen";
+import { Button, Choice, toast } from "@/patio-ui/react";
 import { useAuth } from "@/context/auth-context";
 import { api, socketDiff } from "@/services/api";
 import {
   ArrowLeftRight,
   Braces,
-  Copy,
   Eraser,
   ListOrdered,
   RemoveFormatting,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { toast } from "sonner";
 import { DiffEditor } from "./components/diff-editor";
 import { DiffResult } from "./components/diff-result";
 import { applyHunk, type Hunk } from "./lib/compute-diff";
@@ -43,7 +42,8 @@ export const DiffPage = () => {
   const { roomId } = useParams<{ roomId: string }>();
   const navigate = useNavigate();
   const [room, setRoom] = useState<RoomDiff | undefined>();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<"missing" | "network">();
+  const [attempt, setAttempt] = useState(0);
 
   const [isOwner, setIsOwner] = useState(false);
   const [textOriginal, setTextOriginal] = useState("");
@@ -59,13 +59,16 @@ export const DiffPage = () => {
     if (!roomId) return;
     api.getRoom(roomId, true).then((res) => {
       if (res.statusCode === 500) {
-        setError("Sala no encontrada");
+        setError("missing");
         return;
       }
       setIsOwner(res.ownerId === userId);
       setRoom(res);
       setTextOriginal(res.textOriginal ?? "");
       setTextModified(res.textModified ?? "");
+    }).catch((err) => {
+      console.error("Error al cargar la sala:", err);
+      setError("network");
     });
     socketDiff.emit("joinDiffRoom", {
       roomId,
@@ -73,7 +76,7 @@ export const DiffPage = () => {
       userId,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roomId]);
+  }, [roomId, attempt]);
 
   useEffect(() => {
     socketDiff.on("diffUsers", (userList) => {
@@ -84,7 +87,7 @@ export const DiffPage = () => {
       if (textUpdated.type === "modified") setTextModified(textUpdated.textModified);
     });
     socketDiff.on("roomDeleted", () => {
-      toast.info("Sala eliminada, redirigiendo...");
+      toast("Cerraron la sala. Volvés al inicio.");
       setTimeout(() => navigate("/"), 2000);
     });
 
@@ -144,18 +147,26 @@ export const DiffPage = () => {
     const o = formatJson(textOriginal, jsonPrefs.sortKeys);
     const m = formatJson(textModified, jsonPrefs.sortKeys);
     if (o === null && m === null) {
-      toast.error("Ninguno de los dos lados es JSON válido");
+      toast("Ninguno de los dos lados es JSON válido", { tone: "danger" });
       return;
     }
     if (o !== null && o !== textOriginal) updateOriginal(o);
     if (m !== null && m !== textModified) updateModified(m);
-    if (o === null) toast.warning("Original no es JSON válido, sólo se formateó Modificado");
-    else if (m === null) toast.warning("Modificado no es JSON válido, sólo se formateó Original");
+    if (o === null) toast("Original no es JSON válido. Solo se formateó Modificado.");
+    else if (m === null) toast("Modificado no es JSON válido. Solo se formateó Original.");
   };
 
   const clearAll = () => {
+    const previous = { original: textOriginal, modified: textModified };
     updateOriginal("");
     updateModified("");
+    toast("Vaciaste los dos textos", {
+      action: "Deshacer",
+      onAction: () => {
+        updateOriginal(previous.original);
+        updateModified(previous.modified);
+      },
+    });
   };
 
   const onApplyHunk = useCallback(
@@ -166,140 +177,106 @@ export const DiffPage = () => {
     [textOriginal, textModified, updateOriginal, updateModified],
   );
 
-  const copyRoomId = async () => {
-    try {
-      await navigator.clipboard.writeText(roomId ?? "");
-      toast.success("ID de la sala copiado");
-    } catch {
-      toast.error("No se pudo copiar");
-    }
-  };
+  if (error) {
+    return (
+      <AppShell active="diff">
+        {error === "missing" ? (
+          <RoomError title="No encontramos esa sala">Puede que la hayan cerrado o que el ID tenga un error.</RoomError>
+        ) : (
+          <RoomError
+            title="No pudimos cargar la sala"
+            onRetry={() => {
+              setError(undefined);
+              setAttempt((n) => n + 1);
+            }}
+          >
+            Revisá tu conexión y probá de nuevo.
+          </RoomError>
+        )}
+      </AppShell>
+    );
+  }
 
-  const roomLogout = useCallback(
-    (e: React.MouseEvent) => {
-      e.stopPropagation();
-      e.preventDefault();
-      socketDiff.emit("removeRoom", { roomId });
-    },
-    [roomId],
-  );
-
-  if (!room || error) {
-    return <LoadingScreen message={error ?? "Cargando la sala…"} />;
+  if (!room) {
+    return (
+      <AppShell active="diff" width="100rem">
+        <RoomSkeleton>
+          <span className="pui-skel h-96 rounded-pui-md" aria-hidden="true" />
+        </RoomSkeleton>
+      </AppShell>
+    );
   }
 
   const anyJson = isJson(textOriginal) || isJson(textModified);
-  const users = room.users ?? [];
 
   return (
-    <div className="min-h-screen bg-crema text-tinta">
-      <AppHeader active="diff" />
+    <AppShell active="diff" width="100rem">
+      <RoomHeader
+        title={room.name || "Diff"}
+        roomId={roomId ?? ""}
+        users={room.users ?? []}
+        isOwner={isOwner}
+        onCloseRoom={() => socketDiff.emit("removeRoom", { roomId })}
+      />
 
-      {/* Encabezado de la sala */}
-      <section className="mx-auto flex max-w-[1600px] flex-wrap items-end justify-between gap-6 px-[clamp(16px,2.2vw,32px)] pb-6 pt-10">
-        <div className="flex min-w-0 flex-col gap-3">
-          <div className="meta flex flex-wrap gap-4 text-gris-oscuro">
-            <span>[ Sala · {roomId} ]</span>
-            <span className="text-bosque">● {String(users.length).padStart(2, "0")} en la sala</span>
-          </div>
-          <h1 className="m-0 break-words font-display text-[clamp(44px,6vw,88px)] font-black uppercase leading-[0.88] tracking-[-0.02em]">
-            {room.name || "Herramienta Diff"}
-          </h1>
-        </div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span className="flex" title={users.map((u) => u.username).join(", ")}>
-            {users.slice(0, 5).map((u, i) => (
-              <span
-                key={u.id}
-                aria-hidden="true"
-                className={`flex size-9 items-center justify-center rounded-full border-2 border-crema text-xs font-extrabold ${
-                  i % 2 === 0 ? "bg-lima" : "bg-ambar"
-                } ${i > 0 ? "-ml-2.5" : ""}`}
-              >
-                {getInitials(u.username)}
-              </span>
-            ))}
-            <span className="sr-only">{users.map((u) => u.username).join(", ")}</span>
-          </span>
-          <Button variant="outline" className="font-mono text-xs font-normal" onClick={copyRoomId}>
-            <Copy className="size-3.5" />
-            Copiar ID
-          </Button>
-          {isOwner && (
-            <Button variant="destructive" className="font-mono text-xs font-normal" onClick={roomLogout}>
-              Cerrar sala
-            </Button>
-          )}
-        </div>
-      </section>
-
-      <main className="mx-auto flex max-w-[1600px] flex-col gap-6 px-[clamp(16px,2.2vw,32px)] pb-16">
-        {/* Editores */}
-        <div className="border border-tinta bg-papel">
-          <div className="grid grid-cols-1 gap-px bg-tinta md:grid-cols-2">
+      <div className="pui-stack">
+        <section aria-label="Textos" className="pui-card pui-card--flush">
+          <div className="grid grid-cols-1 divide-y divide-pui-line md:grid-cols-2 md:divide-x md:divide-y-0">
             <DiffEditor
               label="Original"
               tone="original"
               value={textOriginal}
               onChange={updateOriginal}
-              placeholder="Texto original..."
+              placeholder="Pegá el texto original"
             />
             <DiffEditor
               label="Modificado"
               tone="modified"
               value={textModified}
               onChange={updateModified}
-              placeholder="Texto modificado..."
+              placeholder="Pegá el texto modificado"
             />
           </div>
 
-          {/* Herramientas */}
-          <div className="flex flex-wrap items-center gap-2 border-t border-tinta bg-kraft px-3.5 py-2.5">
-            <Button variant="outline" size="sm" className="bg-crema font-mono font-normal" onClick={swap} title="Intercambiar original y modificado">
-              <ArrowLeftRight /> Intercambiar
+          <div className="flex flex-wrap items-center gap-2 border-t border-pui-line bg-pui-bg-soft px-3 py-2.5">
+            <Button size="sm" onClick={swap} title="Intercambiar original y modificado">
+              <ArrowLeftRight aria-hidden /> Intercambiar
+            </Button>
+            <Button size="sm" onClick={() => transformBoth(sortLines)} title="Ordenar líneas alfabéticamente en ambos lados">
+              <ListOrdered aria-hidden /> Ordenar líneas
+            </Button>
+            <Button size="sm" onClick={() => transformBoth(trimTrailing)} title="Quitar espacios al final de cada línea">
+              <RemoveFormatting aria-hidden /> Quitar espacios finales
             </Button>
             <Button
-              variant={anyJson ? "default" : "outline"}
+              variant={anyJson ? "secondary" : "neutral"}
               size="sm"
-              className={`font-mono font-normal ${anyJson ? "" : "bg-crema"}`}
               onClick={formatBothJson}
               title="Formatear ambos lados como JSON"
             >
-              <Braces /> Formatear JSON
+              <Braces aria-hidden /> Formatear JSON
             </Button>
-            <label className="meta inline-flex cursor-pointer select-none items-center gap-1.5 text-[11px]">
-              <input
-                type="checkbox"
-                className="size-4 accent-bosque"
-                checked={jsonPrefs.sortKeys}
-                onChange={(e) => setJsonPrefs({ sortKeys: e.target.checked })}
-              />
+            <Choice
+              className="tm-choice-sm"
+              checked={jsonPrefs.sortKeys}
+              onChange={(e) => setJsonPrefs({ sortKeys: e.target.checked })}
+            >
               Ordenar claves
-            </label>
-            <Button variant="outline" size="sm" className="bg-crema font-mono font-normal" onClick={() => transformBoth(sortLines)} title="Ordenar líneas alfabéticamente en ambos lados">
-              <ListOrdered /> Ordenar líneas
-            </Button>
-            <Button variant="outline" size="sm" className="bg-crema font-mono font-normal" onClick={() => transformBoth(trimTrailing)} title="Quitar espacios al final de cada línea">
-              <RemoveFormatting /> Quitar espacios finales
-            </Button>
-            <div className="flex-1" />
+            </Choice>
             <Button
-              variant="ghost"
+              variant="danger-soft"
               size="sm"
+              className="ms-auto"
               onClick={clearAll}
               disabled={!textOriginal && !textModified}
-              className="font-mono font-normal text-naranja-texto hover:bg-naranja/15"
             >
-              <Eraser /> Vaciar todo
+              <Eraser aria-hidden /> Vaciar todo
             </Button>
           </div>
-        </div>
+        </section>
 
-        {/* Resultado */}
-        <div className="overflow-hidden border border-tinta bg-papel">
-          <DiffResult original={textOriginal} modified={textModified} onApplyHunk={onApplyHunk} />
-        </div>
-      </main>
-    </div>
+        <DiffResult original={textOriginal} modified={textModified} onApplyHunk={onApplyHunk} />
+      </div>
+    </AppShell>
   );
 };

@@ -1,15 +1,7 @@
 import React, { useCallback, useState } from "react";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
+import { Alert, Badge, Button, Field, Sheet } from "@/patio-ui/react";
 import { api } from "@/services/api";
 import { useAuth } from "@/context/auth-context";
-import { cn } from "@/lib/utils";
 import type { GitlabIssues, GitlabIteration } from "@/types/gitlab.type";
 
 interface ModalGitlabIterationsProps {
@@ -29,6 +21,7 @@ export const ModalGitlabIterations: React.FC<ModalGitlabIterationsProps> = ({
   onFinished,
 }) => {
   const { user } = useAuth();
+  const [searched, setSearched] = useState(false);
   const [groupId, setGroupId] = useState<string | null>(localStorage.getItem("groupId"));
   const [selectedIterationId, setSelectedIterationId] = useState<string | null>(null);
   const [iterations, setIterations] = useState<GitlabIteration[]>([]);
@@ -52,6 +45,7 @@ export const ModalGitlabIterations: React.FC<ModalGitlabIterationsProps> = ({
     try {
       const response = await api.getIterations(user.accessToken, groupId);
       setIterations(response);
+      setSearched(true);
     } catch (error) {
       console.error("Error al obtener iteraciones:", error);
       setError("No pudimos cargar las iteraciones. Revisá el ID del grupo y tus permisos.");
@@ -69,8 +63,16 @@ export const ModalGitlabIterations: React.FC<ModalGitlabIterationsProps> = ({
       return;
     }
     setIsLoading(true);
-    const issues = await api.getIssues(user.accessToken, groupId, selectedIterationId);
-    setIsLoading(false);
+    setError(null);
+    let issues: GitlabIssues[];
+    try {
+      issues = await api.getIssues(user.accessToken, groupId, selectedIterationId);
+    } catch {
+      setError("No pudimos traer las issues. Probá de nuevo.");
+      return;
+    } finally {
+      setIsLoading(false);
+    }
     const selectedIteration = iterations.find((iteration) => iteration.id === selectedIterationId);
 
     if (!selectedIteration) {
@@ -82,106 +84,96 @@ export const ModalGitlabIterations: React.FC<ModalGitlabIterationsProps> = ({
     onClose();
   }, [selectedIterationId, user?.accessToken, groupId, iterations, onClose, onFinished]);
 
-  return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent eyebrow="03 · GitLab" className="sm:max-w-xl">
-        <DialogHeader>
-          <DialogTitle>
-            Elegí la
-            <br />
-            <span className="text-bosque">iteración</span>
-          </DialogTitle>
-        </DialogHeader>
+  const hasIterations = iterations.length > 0;
 
+  return (
+    <Sheet
+      open={isOpen}
+      onClose={onClose}
+      title="Elegí la iteración"
+      footer={
+        hasIterations && (
+          <>
+            <Button variant="outline" onClick={onClose} disabled={isLoading}>
+              Cancelar
+            </Button>
+            <Button variant="primary" onClick={onAccept} disabled={!selectedIterationId} busy={isLoading}>
+              Traer issues
+            </Button>
+          </>
+        )
+      }
+    >
+      <div className="pui-form">
         <form
-          className="grid gap-2"
           onSubmit={(e) => {
             e.preventDefault();
             getIterations();
           }}
         >
-          <label htmlFor="groupId" className="meta text-gris-oscuro">
-            ID del grupo de GitLab
-          </label>
-          <div className="flex gap-2">
-            <Input
-              id="groupId"
-              placeholder="Ej: 12345678"
-              value={groupId || ""}
-              onChange={(e) => setGroupId(e.target.value)}
-              required
-              className="font-mono text-base"
-            />
-            <Button type="submit" variant="outline" className="h-12 shrink-0" disabled={isLoading || !groupId}>
-              {isLoading && !iterations.length ? "Cargando…" : "Cargar"}
-            </Button>
-          </div>
+          <Field label="ID del grupo de GitLab">
+            {(field) => (
+              <div className="flex gap-3">
+                <input
+                  {...field}
+                  className="pui-input pui-input--num"
+                  placeholder="12345678"
+                  value={groupId || ""}
+                  onChange={(e) => setGroupId(e.target.value)}
+                  autoComplete="off"
+                  required
+                  data-autofocus
+                />
+                <Button
+                  type="submit"
+                  variant={hasIterations ? "outline" : "primary"}
+                  size="lg"
+                  busy={isLoading && !hasIterations}
+                  disabled={isLoading || !groupId}
+                >
+                  Cargar
+                </Button>
+              </div>
+            )}
+          </Field>
         </form>
 
-        {iterations.length > 0 && (
-          <fieldset className="m-0 flex max-h-64 flex-col overflow-y-auto border-0 border-t-2 border-tinta p-0">
-            <legend className="meta mb-2 text-gris-oscuro">Iteraciones</legend>
-            {iterations.map((iteration) => {
-              const isSelected = selectedIterationId === iteration.id;
-              return (
-                <label
-                  key={iteration.id}
-                  className={cn(
-                    "flex min-h-11 cursor-pointer items-center gap-3 border-b border-tinta/15 px-2.5 py-3",
-                    isSelected ? "bg-lima" : "hover:bg-kraft",
-                  )}
-                >
+        {hasIterations && (
+          <fieldset className="pui-field">
+            <legend className="pui-field__label mb-2">Iteraciones abiertas</legend>
+            <div className="grid gap-2.5">
+              {iterations.map((iteration) => (
+                <label key={iteration.id} className="pui-choice pui-choice--card">
                   <input
                     type="radio"
                     name="iteration"
-                    checked={isSelected}
+                    className="pui-radio"
+                    checked={selectedIterationId === iteration.id}
                     onChange={() => setSelectedIterationId(iteration.id)}
-                    className="size-[18px] accent-bosque"
                   />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-display text-[17px] font-extrabold uppercase">
+                  <span className="pui-choice__body">
+                    <span className="block font-semibold wrap-anywhere">
                       {iteration.title || `Iteración #${iteration.iid}`}
                     </span>
-                    {iteration.description && (
-                      <span className="block truncate text-sm font-semibold text-gris-texto">
-                        {iteration.description}
-                      </span>
-                    )}
+                    <span className="pui-choice__hint">
+                      {shortDate(iteration.start_date)} al {shortDate(iteration.due_date)}
+                      {iteration.description && ` · ${iteration.description}`}
+                    </span>
                   </span>
-                  <span className="font-mono text-xs text-gris-oscuro">
-                    {shortDate(iteration.start_date)} → {shortDate(iteration.due_date)}
-                  </span>
-                  <span className="font-mono text-xs">#{iteration.iid}</span>
+                  <Badge className="pui-num">#{iteration.iid}</Badge>
                 </label>
-              );
-            })}
+              ))}
+            </div>
           </fieldset>
         )}
 
-        {error && (
-          <p role="alert" className="meta m-0 text-naranja-texto">
-            {error}
-          </p>
+        {searched && !hasIterations && !isLoading && !error && (
+          <Alert tone="neutral" title="Sin iteraciones abiertas">
+            Este grupo no tiene iteraciones abiertas en GitLab.
+          </Alert>
         )}
-
-        {iterations.length > 0 && (
-          <div className="flex flex-col-reverse gap-2 sm:flex-row">
-            <Button type="button" variant="outline" size="lg" className="h-[52px]" onClick={onClose} disabled={isLoading}>
-              Cancelar
-            </Button>
-            <Button
-              type="button"
-              variant="neon"
-              size="lg"
-              className="h-[52px] flex-1"
-              onClick={onAccept}
-              disabled={isLoading || !selectedIterationId}
-            >
-              {isLoading ? "Cargando…" : "Traer issues"}
-            </Button>
-          </div>
-        )}
-      </DialogContent>
-    </Dialog>
+        {error && <Alert tone="danger">{error}</Alert>}
+      </div>
+    </Sheet>
   );
 };

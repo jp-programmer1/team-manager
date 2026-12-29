@@ -1,14 +1,21 @@
 <!doctype html>
-<html lang="es">
+<html lang="es-AR" data-theme="light">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/team-manager-dark.svg" media="(prefers-color-scheme: dark)"/>
-    <link rel="icon" type="image/svg+xml" href="/team-manager.svg" media="(prefers-color-scheme: light)"/>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Phudu:wght@400;600;800;900&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="description" content="Planning Poker, Diff y URL Parser para tu equipo, en salas que se actualizan en vivo." />
+    <link rel="icon" type="image/svg+xml" href="/team-manager.svg" />
     <title>Team Manager · Patio Apps</title>
+    <script>
+      // Antes de pintar, para que el modo oscuro no parpadee en claro.
+      try {
+        if (localStorage.getItem("team-manager:theme") === "dark") {
+          document.documentElement.dataset.theme = "dark";
+          document.querySelector('meta[name="theme-color"]').content = "#11140f";
+        }
+      } catch { /* sin almacenamiento */ }
+    </script>
   </head>
   <body>
     <div id="root"></div>

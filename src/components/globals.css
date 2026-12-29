@@ -1,65 +1,77 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+@import "../patio-ui/css/tailwind.css";
+@source not "../patio-ui";
 
-/* Patio Apps — tokens base */
-:root {
-  font-family: Phudu, ui-sans-serif, system-ui, sans-serif;
-  line-height: 1.5;
-  font-weight: 600;
-
-  color-scheme: light;
-  color: #0f1513;
-  background-color: #f4f3eb;
-
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-
-  --radius: 0px;
-  --background: #f4f3eb;
-  --foreground: #0f1513;
-  --card: #fffef8;
-  --card-foreground: #0f1513;
-  --popover: #f4f3eb;
-  --popover-foreground: #0f1513;
-  --primary: #0f1513;
-  --primary-foreground: #f4f3eb;
-  --secondary: #e9e2c8;
-  --secondary-foreground: #0f1513;
-  --muted: #e9e2c8;
-  --muted-foreground: #4a524f;
-  --accent: #c4ff6b;
-  --accent-foreground: #0f1513;
-  --destructive: #f65500;
-  --destructive-foreground: #0f1513;
-  --border: rgba(15, 21, 19, 0.15);
-  --input: #0f1513;
-  --ring: #245535;
-}
-
-@layer base {
-  * {
-    @apply border-border;
+/* Lo particular de Team Manager. Todo lo demás sale del kit (src/patio-ui), que no se edita. */
+@layer theme {
+  :root {
+    --tm-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    --tm-del: #fdeeee;
+    --tm-del-strong: #f6bfc2;
+    --tm-del-fg: var(--pui-on-danger-soft);
+    --tm-add: #edf9e4;
+    --tm-add-strong: #b5ec8f;
+    --tm-add-fg: var(--pui-on-ok-soft);
   }
-  body {
-    @apply bg-background text-foreground;
-    margin: 0;
-  }
-  a {
-    color: inherit;
-    text-decoration: none;
-  }
-  :focus-visible {
-    outline: 2px solid #68f12b;
-    outline-offset: 2px;
+  [data-theme="dark"] {
+    --tm-del: #321518;
+    --tm-del-strong: #7a2a31;
+    --tm-add: #1a2a14;
+    --tm-add-strong: #38621f;
   }
 }
 
 @layer components {
-  /* Etiqueta mono en mayúsculas: [ 01 — Sección ] */
-  .meta {
-    @apply font-mono text-xs uppercase tracking-wider;
+  .pui-topbar .pui-option { white-space: nowrap; }
+
+  .tm-mono { font-family: var(--tm-mono); letter-spacing: 0; }
+
+  /* Sala: votación a la izquierda, participantes a la derecha; en celular, uno debajo del otro. */
+  .tm-room { display: grid; gap: 2rem; grid-template-columns: minmax(0, 1fr); align-items: start; }
+  @media (min-width: 1200px) {
+    .tm-room { grid-template-columns: minmax(0, 1fr) 21rem; grid-template-rows: auto 1fr; }
+    .tm-room > :nth-child(2) { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 2rem; }
   }
+
+  /* ---------- Cartas de Planning Poker ---------- */
+  .tm-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .625rem; padding-top: .625rem; }
+  @media (min-width: 640px) { .tm-cards { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .75rem; } }
+  .tm-card {
+    appearance: none; position: relative; container-type: inline-size; aspect-ratio: 5 / 7; min-width: 0; margin: 0; padding: 0;
+    border: 1px solid var(--pui-line-strong); border-radius: var(--pui-r-md); background: var(--pui-surface); color: var(--pui-fg);
+    cursor: pointer; touch-action: manipulation; user-select: none; font-family: var(--pui-font);
+    transition: transform var(--pui-t-2) var(--pui-ease), background-color var(--pui-t-1), border-color var(--pui-t-1), color var(--pui-t-1);
+  }
+  .tm-card__value { position: absolute; inset: 0; display: grid; place-items: center; font-size: clamp(1.75rem, 46cqi, 3.25rem); line-height: 1; font-weight: 700; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
+  .tm-card__corner { position: absolute; font-size: .75rem; line-height: 1; font-weight: 600; letter-spacing: 0; color: var(--pui-fg-3); }
+  .tm-card__corner:first-child { top: .625rem; left: .625rem; }
+  .tm-card__corner:last-child { right: .625rem; bottom: .625rem; transform: rotate(180deg); }
+  @media (hover: hover) { .tm-card:hover:not(:disabled) { transform: translateY(-.375rem); border-color: var(--pui-ink); } }
+  .tm-card:active:not(:disabled) { transform: scale(.97); }
+  .tm-card[aria-pressed="true"] { transform: translateY(-.625rem); border-color: var(--pui-ink); background: var(--pui-ink); color: var(--pui-on-ink); }
+  .tm-card[aria-pressed="true"] .tm-card__corner { color: inherit; }
+  .tm-card--pass { grid-column: span 2; aspect-ratio: auto; display: grid; place-content: center; justify-items: center; gap: .5rem; border-style: dashed; background: transparent; color: var(--pui-ink); font: 600 var(--pui-text-sm) / 1.25rem var(--pui-font); }
+  .tm-card--pass > svg { width: 1.25rem; height: 1.25rem; }
+  @media (min-width: 640px) { .tm-card--pass { grid-column: auto; } }
+
+  /* Un voto en el resultado: la misma carta, chica. */
+  .tm-vote { display: grid; justify-items: center; gap: .375rem; font-size: var(--pui-text-xs); line-height: 1rem; color: var(--pui-fg-3); }
+  .tm-vote__card { display: grid; place-items: center; width: 2.75rem; height: 3.75rem; border: 1px solid var(--pui-line-strong); border-radius: var(--pui-r-sm); background: var(--pui-surface); color: var(--pui-fg); font-size: 1.25rem; font-weight: 700; letter-spacing: -.03em; }
+  .tm-vote[data-mine] .tm-vote__card { border-color: var(--pui-ink); background: var(--pui-ink); color: var(--pui-on-ink); }
+
+  /* Abanico de la portada: decorativo. */
+  .tm-fan { display: flex; justify-content: center; }
+  .tm-fan > span { display: grid; place-items: center; width: clamp(3.25rem, 13cqi, 5.25rem); aspect-ratio: 5 / 7; margin-inline: -.375rem; border-radius: var(--pui-r-md); background: #ffffff; color: #163300; box-shadow: 0 0 0 2px #163300; font-size: clamp(1.5rem, 6cqi, 2.5rem); font-weight: 700; letter-spacing: -.045em; transform: translateY(calc(var(--d) * var(--d) * 5px)) rotate(calc(var(--d) * 6deg)); }
+  .tm-fan > span[data-on] { background: #9fe870; transform: translateY(-.875rem); }
+
+  /* Casilla que acompaña a los botones chicos de una barra. */
+  .tm-choice-sm { align-items: center; gap: .5rem; padding-block: .25rem; font-size: var(--pui-text-sm); line-height: var(--pui-lead-sm); font-weight: 500; }
+  .tm-choice-sm > .pui-check { width: 1.25rem; height: 1.25rem; }
+
+  /* ---------- Editor y resultado del Diff ---------- */
+  /* 16 px en pantallas táctiles: con menos, iOS hace zoom al escribir. */
+  .tm-code { font-family: var(--tm-mono); font-size: 1rem; line-height: 1.5rem; letter-spacing: 0; font-variant-ligatures: none; }
+  @media (min-width: 1024px) { .tm-code { font-size: .8125rem; line-height: 1.375rem; } }
+  .tm-diff { font-family: var(--tm-mono); font-size: .8125rem; line-height: 1.5rem; letter-spacing: 0; font-variant-ligatures: none; }
+  .tm-hatch { background: var(--pui-bg-soft) repeating-linear-gradient(135deg, transparent 0 4px, var(--pui-hover) 4px 8px); }
 }

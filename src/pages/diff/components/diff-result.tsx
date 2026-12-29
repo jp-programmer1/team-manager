@@ -1,18 +1,21 @@
-import { cn } from "@/lib/utils";
+import { copyText } from "@/lib/copy";
+import { useMedia } from "@/lib/use-media";
+import { Alert, Badge, Choice, Empty, IconButton, Segmented, cx } from "@/patio-ui/react";
 import { createTwoFilesPatch } from "diff";
 import {
   ArrowLeft,
   ArrowRight,
+  CircleCheck,
   ChevronDown,
   ChevronUp,
   Columns2,
   Download,
   FileDiff,
+  FilePlus2,
   Rows3,
   UnfoldVertical,
 } from "lucide-react";
 import { Fragment, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
 import {
   computeDiff,
   type DiffBlock,
@@ -71,6 +74,10 @@ export const DiffResult = ({ original, modified, onApplyHunk }: DiffResultProps)
     [deferredOriginal, deferredModified, level, ignoreWhitespace, ignoreCase],
   );
 
+  // En pantallas angostas dos columnas no se pueden leer: se muestra unificada sin tocar la preferencia
+  const wide = useMedia("(min-width: 768px)");
+  const split = settings.split && wide;
+
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [current, setCurrent] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -102,15 +109,6 @@ export const DiffResult = ({ original, modified, onApplyHunk }: DiffResultProps)
     [original, modified],
   );
 
-  const copyPatch = async () => {
-    try {
-      await navigator.clipboard.writeText(patch());
-      toast.success("Patch copiado");
-    } catch {
-      toast.error("No se pudo copiar");
-    }
-  };
-
   const downloadPatch = () => {
     const url = URL.createObjectURL(new Blob([patch()], { type: "text/x-diff" }));
     const a = document.createElement("a");
@@ -124,59 +122,63 @@ export const DiffResult = ({ original, modified, onApplyHunk }: DiffResultProps)
   const lastIndex = result.blocks.length - 1;
 
   return (
-    <div className="flex flex-col">
-      {/* Encabezado: estadísticas + navegación */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-tinta/15 p-3.5">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span className="mr-2 font-display text-[28px] font-black uppercase leading-none">Cambios</span>
-          <span className="inline-flex items-center gap-1.5 bg-naranja px-2.5 py-1.5 font-mono text-[13px] font-semibold text-tinta">
-            <span className="text-base leading-none">−</span>
-            {result.removals} {result.removals === 1 ? "quitada" : "quitadas"}
-          </span>
-          <span className="inline-flex items-center gap-1.5 bg-neon px-2.5 py-1.5 font-mono text-[13px] font-semibold text-tinta">
-            <span className="text-base leading-none">+</span>
-            {result.additions} {result.additions === 1 ? "agregada" : "agregadas"}
-          </span>
-          <span className="meta hidden text-[11px] text-gris-oscuro md:inline">
-            {result.oldLineCount} → {result.newLineCount} líneas
+    <section aria-labelledby="cambios" className="pui-card pui-card--flush">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pt-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 id="cambios" className="pui-title me-2">
+            Cambios
+          </h2>
+          <Badge tone={result.removals ? "danger" : undefined}>
+            − {result.removals} {result.removals === 1 ? "quitada" : "quitadas"}
+          </Badge>
+          <Badge tone={result.additions ? "ok" : undefined}>
+            + {result.additions} {result.additions === 1 ? "agregada" : "agregadas"}
+          </Badge>
+          <span className="pui-text pui-text--sm pui-subtle pui-num hidden md:inline">
+            De {result.oldLineCount} a {result.newLineCount} líneas
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="meta mr-1 text-gris-oscuro tabular-nums">
-            {result.hunks.length
-              ? `Cambio ${current + 1} de ${result.hunks.length}`
-              : "Sin cambios"}
+        <div className="flex items-center">
+          <span className="pui-text pui-text--sm pui-muted pui-num me-1.5" role="status">
+            {result.hunks.length ? `Cambio ${current + 1} de ${result.hunks.length}` : "Sin cambios"}
           </span>
-          <ToolButton title="Cambio anterior" onClick={() => goTo(current - 1)} disabled={!result.hunks.length}>
-            <ChevronUp className="w-4 h-4" />
-          </ToolButton>
-          <ToolButton title="Cambio siguiente" onClick={() => goTo(current + 1)} disabled={!result.hunks.length}>
-            <ChevronDown className="w-4 h-4" />
-          </ToolButton>
-          <span className="mx-1.5 h-6 w-px bg-tinta/25" />
-          <ToolButton title="Copiar como patch (unified diff)" onClick={copyPatch} disabled={result.identical}>
-            <FileDiff className="w-4 h-4" />
-          </ToolButton>
-          <ToolButton title="Descargar .diff" onClick={downloadPatch} disabled={result.identical}>
-            <Download className="w-4 h-4" />
-          </ToolButton>
+          <IconButton label="Cambio anterior" onClick={() => goTo(current - 1)} disabled={!result.hunks.length}>
+            <ChevronUp />
+          </IconButton>
+          <IconButton label="Cambio siguiente" onClick={() => goTo(current + 1)} disabled={!result.hunks.length}>
+            <ChevronDown />
+          </IconButton>
+          <span className="mx-1.5 h-6 w-px bg-pui-line" aria-hidden="true" />
+          <IconButton
+            label="Copiar como patch (unified diff)"
+            onClick={() => copyText(patch(), "Patch copiado")}
+            disabled={result.identical}
+          >
+            <FileDiff />
+          </IconButton>
+          <IconButton label="Descargar .diff" onClick={downloadPatch} disabled={result.identical}>
+            <Download />
+          </IconButton>
         </div>
       </div>
 
-      {/* Opciones de visualización */}
-      <div className="meta flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-tinta px-3.5 py-2.5">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-pui-line px-4 pt-2 pb-3">
+        {wide && (
+          <Segmented
+            label="Vista"
+            value={settings.split ? "split" : "unified"}
+            onChange={(v) => set("split", v === "split")}
+            options={[
+              { value: "split", label: <><Columns2 aria-hidden />Dividida</> },
+              { value: "unified", label: <><Rows3 aria-hidden />Unificada</> },
+            ]}
+          />
+        )}
         <Segmented
-          value={settings.split ? "split" : "unified"}
-          onChange={(v) => set("split", v === "split")}
-          options={[
-            { value: "split", label: "Dividida", icon: <Columns2 className="w-3.5 h-3.5" /> },
-            { value: "unified", label: "Unificada", icon: <Rows3 className="w-3.5 h-3.5" /> },
-          ]}
-        />
-        <Segmented
+          label="Detalle"
           value={settings.level}
-          onChange={(v) => set("level", v as DiffLevel)}
+          onChange={(v) => set("level", v)}
           options={[
             { value: "word", label: "Palabras" },
             { value: "char", label: "Caracteres" },
@@ -189,30 +191,32 @@ export const DiffResult = ({ original, modified, onApplyHunk }: DiffResultProps)
       </div>
 
       {result.truncated && (
-        <div className="meta border-b border-tinta/15 bg-ambar/30 px-3.5 py-2 text-[11px]">
+        <Alert tone="warn" className="m-3">
           Los textos son demasiado distintos para un diff detallado: se muestran como reemplazo completo.
-        </div>
+        </Alert>
       )}
 
-      {/* Cuerpo */}
-      <div ref={scrollRef} className="relative max-h-[70vh] overflow-auto font-mono text-[13px] leading-6">
+      <div ref={scrollRef} className="tm-diff relative max-h-[70vh] overflow-auto">
         {bothEmpty ? (
-          <EmptyState text="Pegá texto en Original y Modificado para ver las diferencias." />
+          <EmptyState icon={<FilePlus2 />} title="Todavía no hay textos">
+            Pegá uno en Original y otro en Modificado para ver las diferencias.
+          </EmptyState>
         ) : result.identical ? (
           <EmptyState
-            text={
-              original === modified
-                ? "Los textos son idénticos."
-                : "Sin diferencias con las opciones actuales (ignorando espacios/mayúsculas)."
-            }
-          />
+            icon={<CircleCheck />}
+            title={original === modified ? "Los textos son idénticos" : "Sin diferencias con estas opciones"}
+          >
+            {original === modified
+              ? "No hay nada para comparar."
+              : "Lo único que cambia son espacios o mayúsculas, y elegiste ignorarlos."}
+          </EmptyState>
         ) : (
           result.blocks.map((block, bi) => (
             <Fragment key={block.id}>
               {block.type === "equal" ? (
                 <EqualBlock
                   block={block}
-                  split={settings.split}
+                  split={split}
                   collapse={settings.collapse && !expanded.has(block.id)}
                   isFirst={bi === 0}
                   isLast={bi === lastIndex}
@@ -221,7 +225,7 @@ export const DiffResult = ({ original, modified, onApplyHunk }: DiffResultProps)
               ) : (
                 <ChangeBlock
                   block={block}
-                  split={settings.split}
+                  split={split}
                   active={block.hunk.index === current}
                   onSelect={() => setCurrent(block.hunk.index)}
                   onApply={onApplyHunk}
@@ -231,7 +235,7 @@ export const DiffResult = ({ original, modified, onApplyHunk }: DiffResultProps)
           ))
         )}
       </div>
-    </div>
+    </section>
   );
 };
 
@@ -275,9 +279,9 @@ const EqualBlock = ({
       <button
         type="button"
         onClick={onExpand}
-        className="flex w-full items-center gap-2 border-y border-tinta/15 bg-kraft px-3.5 py-1 font-mono text-[11px] uppercase text-bosque hover:bg-lima"
+className="flex w-full items-center gap-2 border-y border-pui-line bg-pui-mist px-4 py-1.5 font-pui text-pui-sm font-semibold text-pui-on-mist hover:bg-pui-mist-2 focus-visible:-outline-offset-2"
       >
-        <UnfoldVertical className="w-3.5 h-3.5" />
+        <UnfoldVertical className="size-4" aria-hidden />
         Mostrar {hidden} líneas sin cambios
       </button>
       {renderRange(total - tail, total)}
@@ -300,15 +304,28 @@ const ChangeBlock = ({
 }) => {
   const { removed, added, hunk } = block;
   const rows = Math.max(removed.length, added.length);
+  const merge = (
+    <span className="flex h-6 items-center justify-center">
+      <MergeButton label="Usar original en el modificado" onClick={() => onApply(hunk, "toModified")}>
+        <ArrowRight aria-hidden />
+      </MergeButton>
+      <MergeButton label="Usar modificado en el original" onClick={() => onApply(hunk, "toOriginal")}>
+        <ArrowLeft aria-hidden />
+      </MergeButton>
+    </span>
+  );
+  const unified = [
+    ...removed.map((line) => ({ line, kind: "removed" as const })),
+    ...added.map((line) => ({ line, kind: "added" as const })),
+  ];
 
   return (
     <div
       data-hunk={hunk.index}
       onClick={onSelect}
-      className={cn(
+      className={cx(
         "relative",
-        active &&
-          "before:absolute before:inset-y-0 before:left-0 before:z-10 before:w-1 before:bg-bosque",
+        active && "before:absolute before:inset-y-0 before:left-0 before:z-10 before:w-1 before:bg-pui-ink",
       )}
     >
       {split
@@ -319,36 +336,19 @@ const ChangeBlock = ({
               right={added[k]}
               leftKind={removed[k] ? "removed" : "empty"}
               rightKind={added[k] ? "added" : "empty"}
-              merge={
-                k === 0 ? (
-                  <div className="flex h-6 items-center justify-center gap-0.5">
-                    <MergeButton
-                      title="Usar original en el modificado"
-                      onClick={() => onApply(hunk, "toModified")}
-                    >
-                      <ArrowRight className="w-3 h-3" />
-                    </MergeButton>
-                    <MergeButton
-                      title="Usar modificado en el original"
-                      onClick={() => onApply(hunk, "toOriginal")}
-                    >
-                      <ArrowLeft className="w-3 h-3" />
-                    </MergeButton>
-                  </div>
-                ) : null
-              }
+              merge={k === 0 ? merge : null}
             />
           ))
-        : (
-          <>
-            {removed.map((l) => (
-              <UnifiedRow key={`r${l.lineNo}`} oldNo={l.lineNo} line={l} kind="removed" />
-            ))}
-            {added.map((l) => (
-              <UnifiedRow key={`a${l.lineNo}`} newNo={l.lineNo} line={l} kind="added" />
-            ))}
-          </>
-        )}
+        : unified.map(({ line, kind }, k) => (
+            <UnifiedRow
+              key={`${kind}${line.lineNo}`}
+              oldNo={kind === "removed" ? line.lineNo : undefined}
+              newNo={kind === "added" ? line.lineNo : undefined}
+              line={line}
+              kind={kind}
+              merge={k === 0 ? merge : null}
+            />
+          ))}
     </div>
   );
 };
@@ -356,16 +356,16 @@ const ChangeBlock = ({
 /* ---------- Filas ---------- */
 
 const rowBg: Record<LineKind, string> = {
-  equal: "bg-papel",
-  removed: "bg-diff-quitado",
-  added: "bg-diff-agregado",
-  empty: "bg-crema bg-[repeating-linear-gradient(135deg,transparent,transparent_4px,rgba(15,21,19,0.05)_4px,rgba(15,21,19,0.05)_8px)]",
+  equal: "",
+  removed: "bg-(--tm-del)",
+  added: "bg-(--tm-add)",
+  empty: "tm-hatch",
 };
-const gutterBg: Record<LineKind, string> = {
-  equal: "bg-papel text-gris",
-  removed: "bg-diff-quitado text-naranja-texto",
-  added: "bg-diff-agregado text-bosque",
-  empty: "bg-crema",
+const signColor: Record<LineKind, string> = {
+  equal: "text-pui-fg-3",
+  removed: "text-(--tm-del-fg)",
+  added: "text-(--tm-add-fg)",
+  empty: "",
 };
 const sign: Record<LineKind, string> = { equal: "", removed: "−", added: "+", empty: "" };
 
@@ -382,11 +382,11 @@ const SplitRow = ({
   rightKind: LineKind;
   merge?: React.ReactNode;
 }) => (
-  <div className="grid grid-cols-[3.25rem_1.25rem_minmax(0,1fr)_2.75rem_3.25rem_1.25rem_minmax(0,1fr)]">
+  <div className="grid grid-cols-[3.25rem_1.25rem_minmax(0,1fr)_3.5rem_3.25rem_1.25rem_minmax(0,1fr)]">
     <Gutter kind={leftKind}>{left?.lineNo}</Gutter>
     <Sign kind={leftKind} />
     <Text line={left} kind={leftKind} />
-    <div className="border-x border-tinta/15 bg-kraft">{merge}</div>
+    <div className="border-x border-pui-line bg-pui-bg-soft">{merge}</div>
     <Gutter kind={rightKind}>{right?.lineNo}</Gutter>
     <Sign kind={rightKind} />
     <Text line={right} kind={rightKind} />
@@ -398,48 +398,39 @@ const UnifiedRow = ({
   newNo,
   line,
   kind,
+  merge,
 }: {
   oldNo?: number;
   newNo?: number;
   line: DiffLine;
   kind: LineKind;
+  merge?: React.ReactNode;
 }) => (
-  <div className="grid grid-cols-[3.25rem_3.25rem_1.25rem_minmax(0,1fr)]">
+  <div className="grid grid-cols-[2.25rem_2.25rem_1.25rem_minmax(0,1fr)_auto] md:grid-cols-[3.25rem_3.25rem_1.25rem_minmax(0,1fr)_auto]">
     <Gutter kind={kind}>{oldNo}</Gutter>
     <Gutter kind={kind}>{newNo}</Gutter>
     <Sign kind={kind} />
     <Text line={line} kind={kind} />
+    <div className={cx(merge ? "px-1" : null, rowBg[kind])}>{merge}</div>
   </div>
 );
 
 const Gutter = ({ kind, children }: { kind: LineKind; children?: React.ReactNode }) => (
-  <div className={cn("select-none text-right pr-2 tabular-nums", gutterBg[kind])}>{children}</div>
+  <div className={cx("pr-2 text-right tabular-nums select-none", rowBg[kind], signColor[kind])}>{children}</div>
 );
 
 const Sign = ({ kind }: { kind: LineKind }) => (
-  <div
-    className={cn(
-      "select-none text-center",
-      rowBg[kind],
-      kind === "removed" && "font-semibold text-naranja-texto",
-      kind === "added" && "font-semibold text-bosque",
-    )}
-  >
-    {sign[kind]}
-  </div>
+  <div className={cx("text-center font-semibold select-none", rowBg[kind], signColor[kind])}>{sign[kind]}</div>
 );
 
 const Text = ({ line, kind }: { line?: DiffLine; kind: LineKind }) => (
-  <div className={cn("whitespace-pre-wrap break-all pr-3 min-h-6", rowBg[kind])}>
+  <div className={cx("min-h-6 pr-3 break-all whitespace-pre-wrap", rowBg[kind])}>
     {line?.parts
       ? line.parts.map((p, i) =>
           p.changed ? (
             <span
               key={i}
-              className={cn(
-                "rounded-[2px]",
-                kind === "removed" ? "bg-diff-quitado-fuerte text-tinta" : "bg-diff-agregado-fuerte text-tinta",
-              )}
+              className={cx("rounded-[3px]", kind === "removed" ? "bg-(--tm-del-strong)" : "bg-(--tm-add-strong)")}
             >
               {p.value}
             </span>
@@ -453,54 +444,27 @@ const Text = ({ line, kind }: { line?: DiffLine; kind: LineKind }) => (
 
 /* ---------- Controles ---------- */
 
-const ToolButton = ({ className, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) => (
+const MergeButton = ({
+  label,
+  onClick,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  children: React.ReactNode;
+}) => (
   <button
     type="button"
-    className={cn(
-      "flex size-9 items-center justify-center rounded-full border border-tinta text-tinta hover:bg-tinta hover:text-crema disabled:opacity-30 disabled:pointer-events-none",
-      className,
-    )}
-    {...props}
-  />
-);
-
-const MergeButton = (props: React.ButtonHTMLAttributes<HTMLButtonElement>) => (
-  <button
-    type="button"
-    {...props}
+    aria-label={label}
+    title={label}
     onClick={(e) => {
       e.stopPropagation();
-      props.onClick?.(e);
+      onClick();
     }}
-    className="p-0.5 leading-none text-bosque hover:bg-tinta hover:text-neon"
-  />
-);
-
-const Segmented = ({
-  value,
-  onChange,
-  options,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  options: { value: string; label: string; icon?: React.ReactNode }[];
-}) => (
-  <div className="inline-flex rounded-full bg-tinta p-[3px]">
-    {options.map((o) => (
-      <button
-        key={o.value}
-        type="button"
-        onClick={() => onChange(o.value)}
-        className={cn(
-          "inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 font-mono text-[11px] uppercase transition-colors",
-          value === o.value ? "bg-neon text-tinta" : "text-crema hover:text-neon",
-        )}
-      >
-        {o.icon}
-        {o.label}
-      </button>
-    ))}
-  </div>
+    className="grid size-6 cursor-pointer place-items-center rounded-full text-pui-ink hover:bg-pui-ink hover:text-pui-on-ink focus-visible:outline-offset-0 [&>svg]:size-3.5"
+  >
+    {children}
+  </button>
 );
 
 const Check = ({
@@ -512,17 +476,15 @@ const Check = ({
   checked: boolean;
   onChange: (v: boolean) => void;
 }) => (
-  <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
-    <input
-      type="checkbox"
-      className="size-4 accent-bosque"
-      checked={checked}
-      onChange={(e) => onChange(e.target.checked)}
-    />
+  <Choice className="tm-choice-sm" checked={checked} onChange={(e) => onChange(e.target.checked)}>
     {label}
-  </label>
+  </Choice>
 );
 
-const EmptyState = ({ text }: { text: string }) => (
-  <div className="meta flex items-center justify-center px-4 py-16 text-center text-gris-oscuro">[ {text} ]</div>
+const EmptyState = ({ icon, title, children }: { icon: React.ReactNode; title: string; children: string }) => (
+  <div className="font-pui text-pui-md">
+    <Empty small icon={icon} title={title}>
+      {children}
+    </Empty>
+  </div>
 );
