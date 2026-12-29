@@ -1,15 +1,6 @@
 import { useNavigate } from "react-router-dom";
-import { useState } from "react";
-import { Input } from "@/components/ui/input";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-
+import { useId, useState } from "react";
+import { Button, Field, Sheet } from "@/patio-ui/react";
 
 interface DialogNewUserProps {
   isOpen: boolean;
@@ -17,13 +8,13 @@ interface DialogNewUserProps {
   onFinished: (username: string) => void;
 }
 
-
 export const DialogNewUser = ({
   isOpen,
   onClose,
   onFinished,
 }: DialogNewUserProps) => {
   const navigate = useNavigate();
+  const formId = useId();
   const [userName, setUserName] = useState(
     localStorage.getItem("username") || ""
   );
@@ -34,33 +25,38 @@ export const DialogNewUser = ({
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={onCloseModal}>
-      <DialogContent eyebrow="Tu nombre">
-        <DialogHeader>
-          <DialogTitle>Tu nombre</DialogTitle>
-        </DialogHeader>
-
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            onFinished(userName);
-          }}
-        >
-          <div className="mt-4 mb-2">
-            <Input
+    <Sheet
+      open={isOpen}
+      onClose={onCloseModal}
+      title="Tu nombre"
+      size="sm"
+      footer={
+        <Button type="submit" form={formId} variant="primary">
+          Guardar nombre
+        </Button>
+      }
+    >
+      <form
+        id={formId}
+        onSubmit={(e) => {
+          e.preventDefault();
+          onFinished(userName);
+        }}
+      >
+        <Field label="Nombre">
+          {(field) => (
+            <input
+              {...field}
+              className="pui-input"
               placeholder="Escribí tu nombre"
               value={userName}
               onChange={(e) => setUserName(e.target.value)}
               required
-              className="mt-2"
+              data-autofocus
             />
-          </div>
-
-          <DialogFooter>
-            <Button type="submit" variant="neon" size="lg">Aceptar</Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+          )}
+        </Field>
+      </form>
+    </Sheet>
   );
 };

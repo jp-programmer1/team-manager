@@ -16,8 +16,8 @@ import { RoomPage } from "./pages/poker-planning/room-page";
 import { LoginPage } from "./pages/login-page";
 import { DiffPage } from "./pages/diff/diff-page";
 import { UrlParserPage } from "./pages/url-parser/url-parser-page";
-import { LoadingScreen } from "./components/patio/loading-screen";
-import { Toaster } from "sonner";
+import { LoadingScreen } from "./components/shell/full-screen";
+import { Toaster } from "./patio-ui/react";
 
 // Componente de ruta protegida
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
@@ -38,20 +38,7 @@ const App = () => {
   return (
     <AuthProvider>
       <Router>
-        <Toaster
-          position="bottom-right"
-          toastOptions={{
-            style: {
-              background: "#0F1513",
-              color: "#F4F3EB",
-              border: "1px solid #68F12B",
-              borderRadius: 0,
-              fontFamily: '"Geist Mono", ui-monospace, monospace',
-              fontSize: 12,
-              textTransform: "uppercase",
-            },
-          }}
-        />
+        <Toaster />
         <Routes>
           <Route path="/" element={<LoginPage />} />
           <Route path="/auth/gitlab/callback" element={<GitLabCallback />} />

@@ -1,7 +1,12 @@
 import { useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/context/auth-context';
-import { Loader2 } from 'lucide-react';
+import { LoadingScreen } from '@/components/shell/full-screen';
+import { toast } from '@/patio-ui/react';
+
+// El efecto puede correr más de una vez con el mismo código y GitLab acepta solo el primero:
+// un intento rechazado no significa que el ingreso haya fallado.
+let pendingAttempts = 0;
 
 export const GitLabCallback = () => {
   const [searchParams] = useSearchParams();
@@ -13,6 +18,7 @@ export const GitLabCallback = () => {
     
     if (code) {
       const authenticate = async () => {
+        pendingAttempts += 1;
         try {
           await exchangeCodeForToken(code);
           // Redirigir al home después de autenticación exitosa
@@ -20,6 +26,11 @@ export const GitLabCallback = () => {
         } catch (error) {
           console.error('Error en la autenticación:', error);
           navigate('/login');
+        } finally {
+          pendingAttempts -= 1;
+          if (pendingAttempts === 0 && !localStorage.getItem('gitlab_user')) {
+            toast('No pudimos iniciar sesión con GitLab. Probá de nuevo.', { tone: 'danger' });
+          }
         }
       };
 
@@ -29,12 +40,5 @@ export const GitLabCallback = () => {
     }
   }, [searchParams, exchangeCodeForToken, navigate]);
 
-  return (
-    <div className="flex min-h-screen items-center justify-center">
-      <div className="flex flex-col items-center">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        <p className="mt-4 text-lg">Iniciando sesión con GitLab...</p>
-      </div>
-    </div>
-  );
+  return <LoadingScreen message="Iniciando sesión con GitLab…" />;
 };
